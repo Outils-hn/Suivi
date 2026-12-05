@@ -1,0 +1,435 @@
+// Suivi - la page : identification (PIN + prenom), page d'une tache (scan), liste de toutes les taches.
+// Tout passe par les fonctions suivi_* de Supabase (voir supabase/suivi.sql), qui verifient le PIN.
+import {
+  ETAPES, etape, statut, etapeSuivante, numeroDepuisUrl, colisParDefaut, bornerColis, texteIncomplet,
+  texteColis, dateCourte, secondesPourAnnuler, minSec, tailleReduite, filtrerTaches,
+} from "./core.js";
+
+const SB = "https://dtxgvwaqjmmffiiohika.supabase.co";
+const CLE_PUBLIQUE = "sb_publishable_yEWGxFFSLTE1lJRXnFUmpg_dMwa6LxW";
+const K_PIN = "suivi-pin", K_PRENOM = "suivi-prenom";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const lire = (k) => { try { return localStorage.getItem(k) ?? ""; } catch (e) { return ""; } };
+const ecrire = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* ignore */ } };
+
+let pin = lire(K_PIN), prenom = lire(K_PRENOM);
+const numero = numeroDepuisUrl(location.search);
+let tache = null;          // tache affichee (page scan)
+let etapeChoisie = null;   // etape dont le formulaire est ouvert
+let photo = null;          // { data, vignette } de la photo jointe
+let dernier = null;        // { id, cree, texte } du dernier passage enregistre (pour l'annuler)
+let minuteur = null;
+let taches = [], groupe = "tout";
+
+// ---------- Theme clair / sombre (reglage commun aux applis) ----------
+const ICONES = {
+  light: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  dark: '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+};
+function themeActuel() {
+  const t = lire("outils-theme");
+  if (t === "light" || t === "dark") return t;
+  return matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+function appliquerTheme(k) {
+  document.documentElement.dataset.theme = k;
+  ecrire("outils-theme", k);
+  const nom = k === "dark" ? "Thème sombre" : "Thème clair";
+  $("themeBtn").innerHTML = ICONES[k]; $("themeBtn").title = nom; $("themeBtn").setAttribute("aria-label", `${nom} (cliquer pour changer)`);
+}
+$("themeBtn").addEventListener("click", () => appliquerTheme(themeActuel() === "dark" ? "light" : "dark"));
+appliquerTheme(themeActuel());
+
+let toastT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2800); }
+
+// ---------- Base de donnees ----------
+class ErreurPin extends Error {}
+
+/** Appelle une fonction suivi_* ; leve ErreurPin si le PIN n'est plus bon (il a change). */
+async function rpc(nom, args) {
+  let r;
+  try {
+    r = await fetch(`${SB}/rest/v1/rpc/${nom}`, {
+      method: "POST",
+      headers: { apikey: CLE_PUBLIQUE, "Content-Type": "application/json" },
+      body: JSON.stringify(args),
+    });
+  } catch (e) {
+    throw new Error("Pas de réseau : réessaie dans un instant.");
+  }
+  if (!r.ok) throw new Error(`Le serveur ne répond pas correctement (${r.status}).`);
+  const res = await r.json();
+  if (res && res.ok === false) {
+    if (/PIN incorrect|pas encore défini/.test(res.error ?? "")) throw new ErreurPin(res.error);
+    throw new Error(res.error ?? "Erreur inconnue.");
+  }
+  return res;
+}
+
+/** Erreur pendant une action : PIN change -> retour a l'identification, sinon message. */
+function gererErreur(e, cible) {
+  if (e instanceof ErreurPin) {
+    ecrire(K_PIN, ""); pin = "";
+    montrerIdent("Le code PIN a changé : entre le nouveau.");
+    return;
+  }
+  if (cible) cible.textContent = e.message; else toast(e.message);
+}
+
+// ---------- Vues ----------
+function montrer(id) {
+  for (const v of ["vueChargement", "vueIdent", "vueTache", "vueListe"]) $(v).classList.toggle("hidden", v !== id);
+  const pb = $("personneBtn");
+  pb.classList.toggle("hidden", !(pin && prenom) || id === "vueIdent");
+  pb.textContent = prenom;
+  pb.setAttribute("aria-label", `${prenom} : changer de personne`);
+}
+
+function demarrer() {
+  if (!pin || !prenom) { montrerIdent(); return; }
+  if (numero) ouvrirTache(); else ouvrirListe();
+}
+
+// ---------- Identification ----------
+function montrerIdent(message = "") {
+  montrer("vueIdent");
+  $("pinErreur").textContent = message;
+  if (pin) { chargerPrenoms(); return; }
+  $("formPin").classList.remove("hidden");
+  $("choixPrenom").classList.add("hidden");
+  $("pin").value = "";
+  setTimeout(() => $("pin").focus(), 50);
+}
+
+async function chargerPrenoms() {
+  try {
+    const res = await rpc("suivi_verifier", { p_pin: pin });
+    $("formPin").classList.add("hidden");
+    $("choixPrenom").classList.remove("hidden");
+    $("listePrenoms").innerHTML = res.personnes.length
+      ? res.personnes.map((p) => `<button type="button" data-p="${esc(p)}">${esc(p)}</button>`).join("")
+      : '<p class="hint" style="margin:0">Aucun prénom pour l\'instant.</p>';
+  } catch (e) {
+    $("formPin").classList.remove("hidden");
+    $("choixPrenom").classList.add("hidden");
+    gererErreur(e, $("pinErreur"));
+  }
+}
+
+$("formPin").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const v = $("pin").value.trim();
+  if (!v) { $("pinErreur").textContent = "Entre le code PIN."; return; }
+  $("pinOk").disabled = true;
+  try {
+    await rpc("suivi_verifier", { p_pin: v });
+    pin = v; ecrire(K_PIN, v);
+    $("pinErreur").textContent = "";
+    await chargerPrenoms();
+  } catch (e) {
+    $("pinErreur").textContent = e.message;
+  } finally {
+    $("pinOk").disabled = false;
+  }
+});
+
+$("listePrenoms").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-p]");
+  if (!b) return;
+  prenom = b.dataset.p; ecrire(K_PRENOM, prenom);
+  toast(`Bonjour ${prenom} !`);
+  demarrer();
+});
+
+$("personneBtn").addEventListener("click", () => {
+  prenom = ""; ecrire(K_PRENOM, "");
+  montrerIdent();
+});
+
+// ---------- Page d'une tache ----------
+async function ouvrirTache() {
+  montrer("vueChargement");
+  document.title = `${numero} · Suivi`;
+  try {
+    const res = await rpc("suivi_tache", { p_pin: pin, p_numero: numero });
+    tache = res.tache;
+    montrer("vueTache");
+    afficherTache();
+  } catch (e) {
+    if (e instanceof ErreurPin) { gererErreur(e); return; }
+    montrer("vueTache");
+    $("tNumero").textContent = numero;
+    $("tDernier").textContent = e.message;
+  }
+}
+
+function afficherTache() {
+  const st = statut(tache.statut);
+  $("tNumero").textContent = tache.numero;
+  const badge = $("tBadge");
+  badge.textContent = st.nom; badge.className = `badge ${st.ton}`;
+  const ev = tache.evenements[0];
+  $("tDernier").textContent = ev ? `${etape(ev.etape)?.nom ?? ""} · ${dateCourte(ev.cree)} · ${ev.prenom}` : "Pas encore de passage";
+  const inc = texteIncomplet(tache);
+  $("tIncomplet").textContent = inc;
+  $("tIncomplet").classList.toggle("hidden", !inc);
+
+  // Les 3 etapes : la suivante est mise en avant, celles deja faites ont une coche
+  const suivante = etapeSuivante(tache.statut);
+  $("etapes").innerHTML = ETAPES.map((e, i) => {
+    const fait = tache.evenements.find((x) => x.etape === e.k);
+    const sous = fait ? `Fait ${dateCourte(fait.cree)} · ${esc(fait.prenom)}` : esc(e.aide);
+    const manque = fait && e.k === "recu" && tache.statut === "incomplet";
+    const cls = ["etape", e.k === suivante ? "suivante" : "", fait ? (manque ? "manque" : "fait") : "", e.k === etapeChoisie ? "choisie" : ""].join(" ").trim();
+    return `<button type="button" class="${cls}" data-k="${e.k}"><span class="num">${manque ? "!" : fait ? "✓" : i + 1}</span><span class="txt"><b>${esc(e.nom)}</b><small>${sous}</small></span></button>`;
+  }).join("");
+
+  // Historique
+  $("histoVide").classList.toggle("hidden", tache.evenements.length > 0);
+  $("histo").innerHTML = tache.evenements.map((x) => {
+    const meta = [dateCourte(x.cree), esc(x.prenom), texteColis(x.nb_colis)].filter(Boolean).join(" · ");
+    const img = x.a_photo && x.vignette
+      ? `<button type="button" class="h-img" data-photo="${x.id}" aria-label="Voir la photo"><img src="${esc(x.vignette)}" alt=""></button>` : "";
+    return `<li><span class="h-et">${esc(etape(x.etape)?.nom ?? x.etape)}</span>${img}<span class="h-meta">${meta}</span>${x.remarque ? `<span class="h-rem">${esc(x.remarque)}</span>` : ""}</li>`;
+  }).join("");
+}
+
+$("etapes").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-k]");
+  if (b) ouvrirFormulaire(b.dataset.k);
+});
+
+function ouvrirFormulaire(k) {
+  etapeChoisie = k;
+  const e = etape(k);
+  $("feTitre").textContent = e.nom;
+  $("feColisBloc").classList.toggle("hidden", !e.colis);
+  $("feColisLbl").textContent = k === "recu" ? "Colis ou palettes arrivés" : "Nombre de colis ou palettes";
+  $("feColis").value = colisParDefaut(k, tache) ?? "";
+  $("feRemarque").value = "";
+  $("feErreur").textContent = "";
+  retirerPhoto();
+  $("formEtape").classList.remove("hidden");
+  afficherTache();
+  $("formEtape").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function fermerFormulaire() {
+  etapeChoisie = null;
+  $("formEtape").classList.add("hidden");
+  afficherTache();
+}
+$("feAnnuler").addEventListener("click", fermerFormulaire);
+$("feMoins").addEventListener("click", () => { $("feColis").value = bornerColis(Number($("feColis").value || 0) - 1); });
+$("fePlus").addEventListener("click", () => { $("feColis").value = bornerColis(Number($("feColis").value || 0) + 1); });
+
+// Photo : reduite sur le telephone avant l'envoi (photo 1280 px + vignette 200 px)
+async function reduire(fichier, max, qualite) {
+  const url = URL.createObjectURL(fichier);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("Image illisible.")); i.src = url; });
+    const { l, h } = tailleReduite(img.naturalWidth, img.naturalHeight, max);
+    const c = document.createElement("canvas");
+    c.width = l; c.height = h;
+    c.getContext("2d").drawImage(img, 0, 0, l, h);
+    return c.toDataURL("image/jpeg", qualite);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+$("fePhoto").addEventListener("change", async () => {
+  const f = $("fePhoto").files?.[0];
+  if (!f) return;
+  $("feErreur").textContent = "";
+  try {
+    let data = await reduire(f, 1280, 0.72);
+    if (data.length > 1400000) data = await reduire(f, 1024, 0.6);
+    const vignette = await reduire(f, 200, 0.6);
+    photo = { data, vignette };
+    $("feApercuImg").src = vignette;
+    $("feApercu").classList.remove("hidden");
+    $("fePhotoBtn").classList.add("hidden");
+  } catch (e) {
+    $("feErreur").textContent = "Impossible de lire cette photo.";
+  }
+});
+function retirerPhoto() {
+  photo = null;
+  $("fePhoto").value = "";
+  $("feApercu").classList.add("hidden");
+  $("feApercuImg").removeAttribute("src");
+  $("fePhotoBtn").classList.remove("hidden");
+}
+$("fePhotoRetirer").addEventListener("click", retirerPhoto);
+
+$("formEtape").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const e = etape(etapeChoisie);
+  if (!e) return;
+  const nb = e.colis ? bornerColis($("feColis").value) : null;
+  $("feValider").disabled = true;
+  $("feErreur").textContent = "";
+  try {
+    const res = await rpc("suivi_enregistrer", {
+      p_pin: pin, p_numero: tache.numero, p_etape: e.k, p_prenom: prenom, p_nb: nb,
+      p_remarque: $("feRemarque").value.trim() || null, p_photo: photo?.data ?? null, p_vignette: photo?.vignette ?? null,
+    });
+    tache = res.tache;
+    const ev0 = tache.evenements.find((x) => x.id === res.id);
+    dernier = { id: res.id, cree: ev0?.cree ?? new Date().toISOString(), etape: e.nom, colis: texteColis(nb) };
+    etapeChoisie = null;
+    $("formEtape").classList.add("hidden");
+    afficherTache();
+    montrerConfirmation();
+  } catch (err) {
+    if (/Prénom inconnu/.test(err.message)) { prenom = ""; ecrire(K_PRENOM, ""); montrerIdent(); toast(err.message); return; }
+    gererErreur(err, $("feErreur"));
+  } finally {
+    $("feValider").disabled = false;
+  }
+});
+
+// Confirmation + annulation possible pendant 5 minutes
+function montrerConfirmation() {
+  $("confirmeTitre").textContent = dernier.colis ? `Enregistré · ${dernier.colis}` : "Enregistré";
+  $("confirmeDetail").textContent = dernier.etape;
+  $("confirme").classList.remove("hidden");
+  $("confirme").scrollIntoView({ behavior: "smooth", block: "center" });
+  clearInterval(minuteur);
+  const maj = () => {
+    const s = secondesPourAnnuler(dernier.cree);
+    if (s <= 0) { clearInterval(minuteur); $("annulerBtn").classList.add("hidden"); $("confirmeDelai").textContent = ""; return; }
+    $("annulerBtn").classList.remove("hidden");
+    $("confirmeDelai").textContent = `Annulable encore ${minSec(s)}`;
+  };
+  maj();
+  minuteur = setInterval(maj, 1000);
+}
+
+$("annulerBtn").addEventListener("click", async () => {
+  if (!dernier) return;
+  $("annulerBtn").disabled = true;
+  try {
+    const res = await rpc("suivi_annuler", { p_pin: pin, p_id: dernier.id });
+    tache = res.tache;
+    dernier = null;
+    clearInterval(minuteur);
+    $("confirme").classList.add("hidden");
+    afficherTache();
+    toast("Passage annulé");
+  } catch (e) {
+    gererErreur(e);
+  } finally {
+    $("annulerBtn").disabled = false;
+  }
+});
+
+// Photo en grand
+$("histo").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-photo]");
+  if (!b) return;
+  $("dPhotoImg").removeAttribute("src");
+  $("dPhotoEtat").textContent = "Chargement de la photo…";
+  $("dPhoto").showModal();
+  try {
+    const res = await rpc("suivi_photo", { p_pin: pin, p_id: Number(b.dataset.photo) });
+    $("dPhotoImg").src = res.data;
+    $("dPhotoEtat").textContent = "";
+  } catch (e) {
+    $("dPhotoEtat").textContent = e.message;
+  }
+});
+$("dPhotoFermer").addEventListener("click", () => $("dPhoto").close());
+$("dPhoto").addEventListener("click", (ev) => { if (ev.target === $("dPhoto")) $("dPhoto").close(); });
+
+// ---------- Toutes les taches ----------
+async function ouvrirListe() {
+  montrer("vueChargement");
+  try {
+    const [liste, verif] = await Promise.all([rpc("suivi_liste", { p_pin: pin }), rpc("suivi_verifier", { p_pin: pin })]);
+    taches = liste.taches;
+    montrer("vueListe");
+    afficherListe();
+    afficherPersonnes(verif.personnes);
+  } catch (e) {
+    if (e instanceof ErreurPin) { gererErreur(e); return; }
+    montrer("vueListe");
+    taches = [];
+    afficherListe(e.message);
+  }
+}
+
+function afficherListe(erreur = "") {
+  const vis = filtrerTaches(taches, $("recherche").value, groupe);
+  $("listeCompte").textContent = taches.length ? `${vis.length} / ${taches.length}` : "";
+  $("lignesTaches").innerHTML = vis.map((t) => {
+    const st = statut(t.statut);
+    const colis = t.statut === "incomplet" || t.statut === "recu"
+      ? `${t.nb_colis_recus ?? "?"}/${t.nb_colis_prevus ?? "?"} reçus` : texteColis(t.nb_colis_prevus);
+    const qui = t.dernier_passage ? `${dateCourte(t.dernier_passage)} · ${esc(t.dernier_prenom)}` : "";
+    const lien = `?t=${encodeURIComponent(t.numero)}`;
+    return `<tr data-lien="${esc(lien)}" class="${t.statut === "incomplet" ? "alerte-ligne" : ""}">
+      <td><a href="${esc(lien)}">${esc(t.numero)}</a></td>
+      <td class="c-etat"><span class="badge ${st.ton}">${esc(st.nom)}</span></td>
+      <td class="c-colis num">${esc(colis)}</td>
+      <td class="c-qui qui">${qui}</td></tr>`;
+  }).join("");
+  $("tableTaches").classList.toggle("hidden", vis.length === 0);
+  const vide = $("listeVide");
+  vide.classList.toggle("hidden", vis.length > 0);
+  vide.textContent = erreur || (taches.length ? "Aucune tâche ne correspond." : "Aucune tâche pour l'instant : elles apparaissent au premier scan d'un QR code.");
+}
+
+$("lignesTaches").addEventListener("click", (ev) => {
+  if (ev.target.closest("a")) return;
+  const tr = ev.target.closest("tr[data-lien]");
+  if (tr) location.href = tr.dataset.lien;
+});
+$("recherche").addEventListener("input", () => afficherListe());
+$("groupes").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-g]");
+  if (!b) return;
+  groupe = b.dataset.g;
+  for (const x of $("groupes").querySelectorAll("button")) {
+    x.classList.toggle("on", x === b);
+    x.setAttribute("aria-checked", String(x === b));
+  }
+  afficherListe();
+});
+$("formOuvrir").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const v = $("ouvrirNum").value.trim();
+  if (v) location.href = `?t=${encodeURIComponent(v)}`;
+});
+
+function afficherPersonnes(liste) {
+  $("personnesCompte").textContent = `(${liste.length})`;
+  $("chipsPersonnes").innerHTML = liste.map((p) => `<li>${esc(p)}<button type="button" data-retirer="${esc(p)}" aria-label="Retirer ${esc(p)}">×</button></li>`).join("");
+}
+$("chipsPersonnes").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-retirer]");
+  if (!b) return;
+  try {
+    const res = await rpc("suivi_personne", { p_pin: pin, p_action: "retirer", p_prenom: b.dataset.retirer });
+    afficherPersonnes(res.personnes);
+    toast(`${b.dataset.retirer} retiré de la liste`);
+  } catch (e) { gererErreur(e, $("personneErreur")); }
+});
+$("formPersonne").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const v = $("nouveauPrenom").value.trim();
+  if (!v) return;
+  $("personneErreur").textContent = "";
+  try {
+    const res = await rpc("suivi_personne", { p_pin: pin, p_action: "ajouter", p_prenom: v });
+    afficherPersonnes(res.personnes);
+    $("nouveauPrenom").value = "";
+    toast(`${v} ajouté`);
+  } catch (e) { gererErreur(e, $("personneErreur")); }
+});
+
+demarrer();

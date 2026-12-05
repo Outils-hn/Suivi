@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E3A8A">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Suivi des colis par QR code, de la logistique au chantier">
+<title>Suivi</title>
+<script>
+  // Theme choisi (reglage commun aux applis), applique avant l'affichage
+  try { const t = localStorage.getItem("outils-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-192.png">
+<link rel="preload" href="fonts/Geist-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=0.1">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="./" title="Toutes les tâches">
+      <!-- Logo : un colis -->
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#1E3A8A"/><g fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M6 8.6 12 5.6l6 3v6.8l-6 3-6-3z"/><path d="M6 8.6l6 3 6-3M12 11.6v6.8"/></g></svg>
+      <h1 class="app-name">Suivi</h1>
+    </a>
+    <span class="grow"></span>
+    <button class="pill hidden" id="personneBtn" type="button" title="Changer de personne"></button>
+    <button class="pill icone" id="themeBtn" type="button"></button>
+  </div>
+</header>
+
+<main>
+  <!-- Chargement -->
+  <p class="chargement" id="vueChargement">Chargement…</p>
+
+  <!-- Identification : PIN puis prenom -->
+  <section class="vue hidden" id="vueIdent" aria-labelledby="hIdent">
+    <div class="card ident">
+      <h2 id="hIdent">Bienvenue</h2>
+      <form id="formPin" autocomplete="off">
+        <label class="f"><span class="lbl">Code PIN de l'équipe</span>
+          <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="••••••"></label>
+        <p class="erreur" id="pinErreur" role="alert"></p>
+        <button class="btn grand" type="submit" id="pinOk">Continuer</button>
+      </form>
+      <div id="choixPrenom" class="hidden">
+        <p class="lbl">Qui es-tu ?</p>
+        <div class="prenoms" id="listePrenoms"></div>
+        <p class="hint">Ton prénom n'y est pas ? Demande au bureau de l'ajouter.</p>
+      </div>
+      <p class="hint">Ton téléphone retiendra ton choix.</p>
+    </div>
+  </section>
+
+  <!-- Page d'une tache (celle qu'ouvre le QR code) -->
+  <section class="vue hidden" id="vueTache" aria-labelledby="tNumero">
+    <div class="card tete">
+      <span class="lbl">Tâche</span>
+      <h2 class="numero" id="tNumero"></h2>
+      <div class="etat"><span class="badge" id="tBadge"></span><span class="muted" id="tDernier"></span></div>
+      <p class="alerte danger hidden" id="tIncomplet" role="status"></p>
+    </div>
+
+    <div class="card confirme hidden" id="confirme" role="status">
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="confirme-txt"><b id="confirmeTitre">Enregistré</b><span id="confirmeDetail"></span><small id="confirmeDelai"></small></div>
+      <button type="button" class="btn ghost petit" id="annulerBtn">Annuler</button>
+    </div>
+
+    <div class="etapes" id="etapes" role="group" aria-label="Où en est la tâche ?"></div>
+
+    <form class="card hidden" id="formEtape" autocomplete="off">
+      <h3 class="sub" id="feTitre"></h3>
+      <div class="f hidden" id="feColisBloc">
+        <span class="lbl" id="feColisLbl">Nombre de colis ou palettes</span>
+        <div class="stepper">
+          <button type="button" class="pas" id="feMoins" aria-label="Un colis de moins">−</button>
+          <input id="feColis" inputmode="numeric" aria-labelledby="feColisLbl">
+          <button type="button" class="pas" id="fePlus" aria-label="Un colis de plus">+</button>
+        </div>
+      </div>
+      <div class="f">
+        <span class="lbl">Photo (facultatif)</span>
+        <label class="photo-btn" id="fePhotoBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
+          <span>Prendre une photo</span>
+          <input type="file" id="fePhoto" accept="image/*" capture="environment" class="sr">
+        </label>
+        <div class="apercu hidden" id="feApercu"><img id="feApercuImg" alt="Photo jointe"><button type="button" class="x" id="fePhotoRetirer" aria-label="Retirer la photo">×</button></div>
+      </div>
+      <label class="f"><span class="lbl">Remarque (facultatif)</span><input id="feRemarque" maxlength="300" placeholder="ex. palette 2 bâchée"></label>
+      <p class="erreur" id="feErreur" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn ghost" id="feAnnuler">Annuler</button>
+        <button type="submit" class="btn grand" id="feValider">Valider</button>
+      </div>
+    </form>
+
+    <section class="card" aria-labelledby="hHisto">
+      <h2 id="hHisto">Historique</h2>
+      <p class="hint vide" id="histoVide">Pas encore de passage : le premier scan crée la tâche.</p>
+      <ol class="histo" id="histo"></ol>
+    </section>
+    <p class="retour"><a href="./" id="lienListe">← Toutes les tâches</a></p>
+  </section>
+
+  <!-- Toutes les taches -->
+  <section class="vue hidden" id="vueListe">
+    <form class="card ouvrir" id="formOuvrir" autocomplete="off" aria-labelledby="hOuvrir">
+      <h2 id="hOuvrir">Ouvrir une tâche</h2>
+      <p class="hint" style="margin:0 0 10px">QR code abîmé ? Tape le numéro de la tâche.</p>
+      <div class="ligne">
+        <input id="ouvrirNum" placeholder="ex. T1234" aria-label="Numéro de tâche">
+        <button class="btn" type="submit">Ouvrir</button>
+      </div>
+    </form>
+
+    <section class="card" aria-labelledby="hListe">
+      <div class="titre-ligne"><h2 id="hListe">Toutes les tâches</h2><span class="muted" id="listeCompte"></span></div>
+      <div class="filtres">
+        <input id="recherche" type="search" placeholder="Chercher un numéro" aria-label="Chercher un numéro de tâche">
+        <div class="seg" id="groupes" role="radiogroup" aria-label="Filtrer par état">
+          <button type="button" data-g="tout" class="on" role="radio" aria-checked="true">Toutes</button>
+          <button type="button" data-g="route" role="radio" aria-checked="false">En cours</button>
+          <button type="button" data-g="incomplet" role="radio" aria-checked="false">Incomplètes</button>
+          <button type="button" data-g="recu" role="radio" aria-checked="false">Reçues</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl" id="tableTaches">
+          <thead><tr><th>Tâche</th><th>État</th><th>Colis</th><th>Dernier passage</th></tr></thead>
+          <tbody id="lignesTaches"></tbody>
+        </table>
+      </div>
+      <p class="hint vide hidden" id="listeVide"></p>
+    </section>
+
+    <details class="card" id="personnes">
+      <summary><span>Personnes <span class="muted" id="personnesCompte"></span></span></summary>
+      <p class="hint" style="margin-top:0">Les prénoms proposés au premier scan. Un prénom retiré reste dans l'historique.</p>
+      <ul class="chips" id="chipsPersonnes"></ul>
+      <form class="ligne" id="formPersonne" autocomplete="off">
+        <input id="nouveauPrenom" maxlength="40" placeholder="Prénom" aria-label="Prénom à ajouter">
+        <button class="btn ghost" type="submit">Ajouter</button>
+      </form>
+      <p class="erreur" id="personneErreur" role="alert"></p>
+    </details>
+  </section>
+</main>
+
+<footer>Suivi v0.1 · Conçu par Hugo N. · 2026</footer>
+
+<dialog id="dPhoto" aria-label="Photo">
+  <div class="photo-grand"><img id="dPhotoImg" alt="Photo du passage"><p class="hint" id="dPhotoEtat"></p>
+    <div class="actions"><button type="button" class="btn ghost" id="dPhotoFermer">Fermer</button></div></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="js/app.js?v=0.1"></script>
+</body>
+</html>
