@@ -1,0 +1,9 @@
+# Journal des versions de Suivi
+
+## 0.1 — 5 décembre 2026
+- Nouveauté : première version de démo. On scanne le QR code de la feuille de colisage et on indique en un clic où en est la tâche : prête à la logistique, partie au chantier, reçue au chantier.
+- Identification sans compte : prénom choisi dans une liste et code PIN commun, retenus par le téléphone.
+- Nombre de colis à la logistique et à l'arrivée : alerte « Incomplet » si des colis manquent.
+- Photo facultative (réduite sur le téléphone avant l'envoi), remarque, annulation possible pendant 5 minutes.
+- Page « Toutes les tâches » : état de chaque tâche, recherche, filtres, ouverture d'une tâche au clavier, gestion des prénoms.
+- Données dans le projet Supabase en Suisse, accessibles seulement avec le PIN (script `supabase/suivi.sql`).
