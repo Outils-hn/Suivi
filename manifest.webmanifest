@@ -1,8 +1,11 @@
 {
   "name": "Suivi",
   "short_name": "Suivi",
+  "id": "./",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#F1F0EC",
   "theme_color": "#1E3A8A",
   "icons": [

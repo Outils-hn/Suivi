@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1E3A8A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Suivi">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Suivi des colis par QR code, de la logistique au chantier">
 <title>Suivi</title>
@@ -15,7 +19,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preload" href="fonts/Geist-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=0.1">
+<link rel="stylesheet" href="styles.css?v=0.2">
 </head>
 <body>
 <header class="topbar">
@@ -150,13 +154,13 @@
   </section>
 </main>
 
-<footer>Suivi v0.1 · Conçu par Hugo N. · 2026</footer>
+<footer>Suivi v0.2 · Conçu par Hugo N. · 2026</footer>
 
 <dialog id="dPhoto" aria-label="Photo">
   <div class="photo-grand"><img id="dPhotoImg" alt="Photo du passage"><p class="hint" id="dPhotoEtat"></p>
     <div class="actions"><button type="button" class="btn ghost" id="dPhotoFermer">Fermer</button></div></div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=0.1"></script>
+<script type="module" src="js/app.js?v=0.2"></script>
 </body>
 </html>

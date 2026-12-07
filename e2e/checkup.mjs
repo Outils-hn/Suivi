@@ -121,6 +121,11 @@ await step("Premier scan sur telephone : PIN puis prenom", async () => {
   const h = await page.locator('#etapes .etape').first().boundingBox();
   verif("Boutons d'etape assez grands pour des gants", h.height >= 70, `${Math.round(h.height)} px`);
   verif("Pas de debordement sur telephone (scan)", await pasDebordement(page));
+  verif("Rendu appli : pas d'effet elastique", await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY === "none"));
+  verif("Rendu appli : page de tache sans defilement", await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1),
+    await page.evaluate(() => `${document.documentElement.scrollHeight} > ${window.innerHeight}`));
+  const man = await page.evaluate(() => fetch("manifest.webmanifest").then((r) => r.json()));
+  verif("Manifeste : plein ecran, portrait, portee", man.display === "standalone" && man.orientation === "portrait" && man.scope === "./");
   await page.screenshot({ path: `${OUT}/03-tache-vierge-telephone.png`, fullPage: true });
   await a11y(page, "page tache");
   etatConnecte = await c.storageState();
