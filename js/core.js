@@ -1,6 +1,6 @@
 // Suivi - fonctions pures (sans page), testees par tests/core.test.js
 
-export const VERSION = "0.3";
+export const VERSION = "0.4";
 
 // Les 3 etapes du parcours d'une tache
 export const ETAPES = [
@@ -29,6 +29,26 @@ export function etapeSuivante(st) {
 export function numeroDepuisUrl(search) {
   const t = new URLSearchParams(search).get("t") ?? "";
   return t.trim().slice(0, 60);
+}
+
+/**
+ * Numero de tache lu dans un QR code scanne depuis l'appli.
+ * Accepte le lien de Suivi (outils-hn.github.io/Suivi/?t=...) ou un lien vers l'appli elle-meme
+ * (origineApp, ex. location.origin + location.pathname), ou un numero seul.
+ * Renvoie "" pour un QR qui n'a rien a voir (pub, autre site) : on ne l'ouvre pas.
+ */
+export function numeroDepuisScan(texte, origineApp = "") {
+  const s = String(texte ?? "").trim();
+  if (!s) return "";
+  if (/^[a-z][a-z0-9+.-]*:/i.test(s)) {
+    let u;
+    try { u = new URL(s); } catch (e) { return ""; }
+    const suivi = u.hostname.toLowerCase() === "outils-hn.github.io" && /^\/suivi\/?(index\.html)?$/i.test(u.pathname);
+    const local = origineApp && (u.origin + u.pathname).replace(/index\.html$/, "") === origineApp.replace(/index\.html$/, "");
+    return suivi || local ? numeroDepuisUrl(u.search) : "";
+  }
+  // QR sans lien (reglage QR_URL_BASE vide dans Excel) : le numero seul, sans espace
+  return /^[A-Za-z0-9._\/-]{1,40}$/.test(s) ? s : "";
 }
 
 /** Nombre de colis propose par defaut quand on ouvre une etape. */

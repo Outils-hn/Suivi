@@ -82,3 +82,21 @@ test("libelles inconnus sans plantage", () => {
   assert.equal(statut("bidon").nom, "Jamais scannée");
   assert.equal(etape("bidon"), null);
 });
+
+test("numero lu dans un QR scanne depuis l'appli", async () => {
+  const { numeroDepuisScan } = await import("../js/core.js");
+  assert.equal(numeroDepuisScan("https://outils-hn.github.io/Suivi/?t=T1234"), "T1234");
+  assert.equal(numeroDepuisScan("https://outils-hn.github.io/suivi/?t=25-118%2F2"), "25-118/2");
+  assert.equal(numeroDepuisScan("https://outils-hn.github.io/Suivi/index.html?t=T9"), "T9");
+  assert.equal(numeroDepuisScan("http://127.0.0.1:8090/?t=T5", "http://127.0.0.1:8090/"), "T5");
+  assert.equal(numeroDepuisScan("T1234"), "T1234");
+  assert.equal(numeroDepuisScan("  T1234 "), "T1234");
+  // QR etrangers : refuses
+  assert.equal(numeroDepuisScan("https://exemple.ch/promo"), "");
+  assert.equal(numeroDepuisScan("https://exemple.ch/Suivi/?t=T1"), "");
+  assert.equal(numeroDepuisScan("https://outils-hn.github.io/Check/?t=T1"), "");
+  assert.equal(numeroDepuisScan("WIFI:S:reseau;T:WPA;P:secret;;"), "");
+  assert.equal(numeroDepuisScan("Bonjour tout le monde"), "");
+  assert.equal(numeroDepuisScan("https://outils-hn.github.io/Suivi/"), "");
+  assert.equal(numeroDepuisScan(""), "");
+});

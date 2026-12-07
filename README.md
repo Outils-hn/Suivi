@@ -12,3 +12,6 @@ Suivi des colis par QR code, de la logistique au chantier (démo).
 
 - `npm test` : fonctions de calcul (`js/core.js`).
 - Check-up dans un navigateur (base simulée) : `python3 -m http.server 8090` puis `node e2e/checkup.mjs out`.
+
+## Bibliothèque incluse
+- `js/vendor/jsQR.js` : [jsQR](https://github.com/cozmo/jsQR) 1.4.0 (licence Apache 2.0, voir `js/vendor/jsQR-LICENSE.txt`), lecture des QR codes quand le téléphone n'a pas de lecteur intégré (iPhone). Chargée seulement au premier scan.

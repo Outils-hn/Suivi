@@ -76,9 +76,27 @@ async function brancherBase(c) {
 }
 
 const browser = await chromium.launch();
-async function ouvrir(chemin = "", { largeur = 1280, hauteur = 860, sombre = false, etat = null } = {}) {
+// Fausse camera : un canvas qui filme une image de QR code (changeable avec window.__qr), ou un refus.
+// Le lecteur du telephone est retire pour tester jsQR, celui qu'utilisent les iPhone.
+function fausseCamera(d) {
+  try { delete window.BarcodeDetector; } catch (e) { /* absent */ }
+  navigator.mediaDevices.getUserMedia = async () => {
+    if (d.refus) throw new DOMException("Permission refusee", "NotAllowedError");
+    const cv = document.createElement("canvas"); cv.width = 640; cv.height = 480;
+    const ctx = cv.getContext("2d"); const img = new Image(); img.src = d.src;
+    window.__qr = (s) => { img.src = s; };
+    const dessiner = () => { ctx.fillStyle = "#d9d6cf"; ctx.fillRect(0, 0, 640, 480); if (img.complete && img.naturalWidth) ctx.drawImage(img, 180, 100, 280, 280); requestAnimationFrame(dessiner); };
+    dessiner();
+    window.__flux = cv.captureStream(15);
+    return window.__flux;
+  };
+}
+const imageQR = (f) => `data:image/png;base64,${readFileSync(new URL(f, import.meta.url)).toString("base64")}`;
+
+async function ouvrir(chemin = "", { largeur = 1280, hauteur = 860, sombre = false, etat = null, camera = null } = {}) {
   const c = await browser.newContext({ viewport: { width: largeur, height: hauteur }, hasTouch: largeur < 700, ...(etat ? { storageState: etat } : {}) });
   await c.addInitScript((d) => { if (d) localStorage.setItem("outils-theme", "dark"); }, sombre);
+  if (camera) await c.addInitScript(fausseCamera, camera);
   await brancherBase(c);
   const page = await c.newPage();
   page.on("pageerror", (e) => verif("Aucune erreur JavaScript", false, e.message.slice(0, 150)));
@@ -235,6 +253,46 @@ await step("Toutes les taches sur telephone et en sombre", async () => {
   await page.screenshot({ path: `${OUT}/10-tache-telephone-sombre.png`, fullPage: true });
   await a11y(page, "tache sombre");
   await c.close();
+});
+
+await step("Scanner integre : QR etranger refuse, puis bonne tache ouverte dans l'appli", async () => {
+  const { c, page } = await ouvrir("", { largeur: 390, hauteur: 844, etat: etatConnecte, camera: { src: imageQR("./qr-etranger.png") } });
+  await page.locator("#vueListe:not(.hidden)").waitFor();
+  verif("Gros bouton Scanner sur telephone", await visible(page, "#scanGrand"));
+  verif("Icone Scanner dans le bandeau", await visible(page, "#scanBtn"));
+  await page.click("#scanGrand");
+  await page.waitForFunction(() => document.getElementById("scanMsg").textContent.includes("pas une feuille"), null, { timeout: 8000 });
+  verif("QR etranger refuse", await page.locator("#dScan").evaluate((d) => d.open));
+  await page.screenshot({ path: `${OUT}/11-scan-qr-etranger.png` });
+  await page.evaluate((s) => window.__qr(s), imageQR("./qr-tache.png"));
+  await page.locator("#vueTache:not(.hidden)").waitFor({ timeout: 8000 });
+  await page.waitForFunction(() => document.getElementById("tNumero").textContent === "T5678");
+  verif("Bon QR : tache ouverte dans l'appli", (await txt(page, "#tNumero")) === "T5678" && page.url().includes("?t=T5678"));
+  verif("Fenetre de scan fermee", !(await page.locator("#dScan").evaluate((d) => d.open)));
+  verif("Camera coupee apres le scan", await page.evaluate(() => window.__flux.getTracks().every((t) => t.readyState === "ended")));
+  await page.screenshot({ path: `${OUT}/12-scan-tache-ouverte.png` });
+  await page.goBack();
+  await page.locator("#vueListe:not(.hidden)").waitFor();
+  verif("Bouton Retour du telephone : retour a la liste", true);
+  await c.close();
+});
+
+await step("Scanner integre : camera refusee, saisie a la main", async () => {
+  const { c, page } = await ouvrir("?t=T1234", { largeur: 390, hauteur: 844, etat: etatConnecte, camera: { refus: true } });
+  await page.locator("#vueTache:not(.hidden)").waitFor();
+  await page.click("#scanBtn");
+  await page.waitForFunction(() => document.getElementById("scanMsg").textContent.includes("refusé"));
+  verif("Message camera refusee + saisie de secours", await visible(page, "#scanSecours"));
+  await page.screenshot({ path: `${OUT}/13-scan-camera-refusee.png` });
+  await a11y(page, "fenetre de scan");
+  await page.fill("#scanNum", "T42"); await page.click('#scanSecours button[type="submit"]');
+  await page.waitForFunction(() => document.getElementById("tNumero").textContent === "T42");
+  verif("Saisie de secours : tache ouverte", !(await page.locator("#dScan").evaluate((d) => d.open)));
+  await c.close();
+  const o = await ouvrir("", { etat: etatConnecte });
+  await o.page.locator("#vueListe:not(.hidden)").waitFor();
+  verif("Pas de gros bouton Scanner sur ordinateur", !(await visible(o.page, "#scanGrand")));
+  await o.c.close();
 });
 
 await step("Changement de PIN : retour a l'identification", async () => {
