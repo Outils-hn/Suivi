@@ -1,5 +1,11 @@
 # Journal des versions de Suivi
 
+## 0.4 — 7 décembre 2026
+- Nouveauté : bouton « Scanner » dans l'appli. On vise le QR code de la feuille et la tâche s'ouvre directement, sans passer par la bannière de l'appareil photo, et en restant dans l'appli installée.
+- Un QR code qui n'est pas une feuille de colisage est refusé. Si la caméra est refusée, on peut taper le numéro de la tâche.
+- La caméra s'éteint dès que le QR est lu ou que la fenêtre est fermée. Le bouton Retour du téléphone revient à la page précédente.
+- Lecture par le lecteur du téléphone (Android) ou par la bibliothèque libre jsQR (iPhone), incluse dans l'appli.
+
 ## 0.3 — 7 décembre 2026
 - Nouveauté : sur une tâche jamais scannée, l'étape 1 n'est plus en bleu plein (on aurait cru qu'elle était déjà faite) : elle a un simple contour et la mention « À faire ». Le bleu plein ne sert plus qu'à l'étape suivante d'une tâche déjà commencée.
 

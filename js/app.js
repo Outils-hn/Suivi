@@ -2,8 +2,9 @@
 // Tout passe par les fonctions suivi_* de Supabase (voir supabase/suivi.sql), qui verifient le PIN.
 import {
   ETAPES, etape, statut, etapeSuivante, numeroDepuisUrl, colisParDefaut, bornerColis, texteIncomplet,
-  texteColis, dateCourte, secondesPourAnnuler, minSec, tailleReduite, filtrerTaches,
+  texteColis, dateCourte, secondesPourAnnuler, minSec, tailleReduite, filtrerTaches, numeroDepuisScan,
 } from "./core.js";
+import { lancerScan, arreterScan } from "./scan.js";
 
 const SB = "https://dtxgvwaqjmmffiiohika.supabase.co";
 const CLE_PUBLIQUE = "sb_publishable_yEWGxFFSLTE1lJRXnFUmpg_dMwa6LxW";
@@ -15,7 +16,7 @@ const lire = (k) => { try { return localStorage.getItem(k) ?? ""; } catch (e) { 
 const ecrire = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* ignore */ } };
 
 let pin = lire(K_PIN), prenom = lire(K_PRENOM);
-const numero = numeroDepuisUrl(location.search);
+let numero = numeroDepuisUrl(location.search);
 let tache = null;          // tache affichee (page scan)
 let etapeChoisie = null;   // etape dont le formulaire est ouvert
 let photo = null;          // { data, vignette } de la photo jointe
@@ -86,7 +87,55 @@ function montrer(id) {
   pb.classList.toggle("hidden", !(pin && prenom) || id === "vueIdent");
   pb.textContent = prenom;
   pb.setAttribute("aria-label", `${prenom} : changer de personne`);
+  $("scanBtn").classList.toggle("hidden", !(pin && prenom) || id === "vueIdent");
 }
+
+// ---------- Navigation dans l'appli (sans recharger la page) ----------
+/** Ouvre une tache dans l'appli (apres un scan ou une saisie) ; le bouton Retour du telephone revient. */
+function allerTache(n) {
+  history.pushState(null, "", `?t=${encodeURIComponent(n)}`);
+  numero = n;
+  remettreAZero();
+  ouvrirTache();
+}
+/** Oublie l'etat de la tache precedente (formulaire ouvert, confirmation, minuteur). */
+function remettreAZero() {
+  etapeChoisie = null; dernier = null; tache = null;
+  clearInterval(minuteur);
+  $("formEtape").classList.add("hidden");
+  $("confirme").classList.add("hidden");
+  window.scrollTo(0, 0);
+}
+addEventListener("popstate", () => {
+  numero = numeroDepuisUrl(location.search);
+  remettreAZero();
+  document.title = "Suivi";
+  demarrer();
+});
+
+// ---------- Lecteur de QR code ----------
+const origineApp = location.origin + location.pathname;
+function ouvrirScanner() {
+  $("dScan").showModal();
+  $("scanNum").value = "";
+  lancerScan({
+    interpreter: (texte) => numeroDepuisScan(texte, origineApp),
+    surTache: (n) => { $("dScan").close(); allerTache(n); },
+    el: { video: $("scanVideo"), canvas: $("scanCanvas"), message: $("scanMsg"), secours: $("scanSecours") },
+  });
+}
+$("scanBtn").addEventListener("click", ouvrirScanner);
+$("scanGrand").addEventListener("click", ouvrirScanner);
+$("scanFermer").addEventListener("click", () => $("dScan").close());
+// Fermeture par n'importe quel moyen (bouton, touche Echap, retour) : la camera s'eteint
+$("dScan").addEventListener("close", arreterScan);
+$("scanSecours").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const v = $("scanNum").value.trim();
+  if (!v) return;
+  $("dScan").close();
+  allerTache(v);
+});
 
 function demarrer() {
   if (!pin || !prenom) { montrerIdent(); return; }
@@ -405,7 +454,7 @@ $("groupes").addEventListener("click", (ev) => {
 $("formOuvrir").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const v = $("ouvrirNum").value.trim();
-  if (v) location.href = `?t=${encodeURIComponent(v)}`;
+  if (v) allerTache(v);
 });
 
 function afficherPersonnes(liste) {
