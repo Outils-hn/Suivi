@@ -117,6 +117,8 @@ await step("Premier scan sur telephone : PIN puis prenom", async () => {
   verif("Statut Jamais scannee", (await txt(page, "#tBadge")) === "Jamais scannée");
   verif("3 etapes", (await page.locator("#etapes .etape").count()) === 3);
   verif("Premiere etape mise en avant", await page.locator('#etapes .etape[data-k="pret"]').evaluate((b) => b.classList.contains("suivante")));
+  verif("Tache vierge : etape 1 en contour (pas de bleu plein)", await page.locator('#etapes .etape[data-k="pret"]').evaluate((b) => b.classList.contains("vierge") && getComputedStyle(b).backgroundColor !== getComputedStyle(document.documentElement).getPropertyValue("--accent")));
+  verif("Mention A faire sur l'etape 1", (await txt(page, '#etapes .etape[data-k="pret"] .afaire')) === "À faire");
   verif("Prenom dans le bandeau", (await txt(page, "#personneBtn")) === "Hugo");
   const h = await page.locator('#etapes .etape').first().boundingBox();
   verif("Boutons d'etape assez grands pour des gants", h.height >= 70, `${Math.round(h.height)} px`);

@@ -183,8 +183,10 @@ function afficherTache() {
     const fait = tache.evenements.find((x) => x.etape === e.k);
     const sous = fait ? `Fait ${dateCourte(fait.cree)} · ${esc(fait.prenom)}` : esc(e.aide);
     const manque = fait && e.k === "recu" && tache.statut === "incomplet";
-    const cls = ["etape", e.k === suivante ? "suivante" : "", fait ? (manque ? "manque" : "fait") : "", e.k === etapeChoisie ? "choisie" : ""].join(" ").trim();
-    return `<button type="button" class="${cls}" data-k="${e.k}"><span class="num">${manque ? "!" : fait ? "✓" : i + 1}</span><span class="txt"><b>${esc(e.nom)}</b><small>${sous}</small></span></button>`;
+    // Tache jamais scannee : l'etape 1 est seulement indiquee (contour), pas en bleu plein
+    const vierge = e.k === suivante && tache.statut === "nouveau";
+    const cls = ["etape", e.k === suivante ? "suivante" : "", vierge ? "vierge" : "", fait ? (manque ? "manque" : "fait") : "", e.k === etapeChoisie ? "choisie" : ""].join(" ").trim();
+    return `<button type="button" class="${cls}" data-k="${e.k}"><span class="num">${manque ? "!" : fait ? "✓" : i + 1}</span><span class="txt"><b>${esc(e.nom)}</b><small>${sous}</small></span>${e.k === suivante ? '<span class="afaire">À faire</span>' : ""}</button>`;
   }).join("");
 
   // Historique
