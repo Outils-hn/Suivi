@@ -1,5 +1,8 @@
 # Journal des versions de Suivi
 
+## 0.3 — 7 décembre 2026
+- Nouveauté : sur une tâche jamais scannée, l'étape 1 n'est plus en bleu plein (on aurait cru qu'elle était déjà faite) : elle a un simple contour et la mention « À faire ». Le bleu plein ne sert plus qu'à l'étape suivante d'une tâche déjà commencée.
+
 ## 0.2 — 7 décembre 2026
 - Nouveauté : l'appli se comporte davantage comme une vraie appli sur téléphone. La page ne rebondit plus quand on la tire, une page courte ne bouge plus du tout, et installée sur l'écran d'accueil elle s'ouvre en plein écran.
 - Pas de tirer-pour-rafraîchir, pas de flash gris au toucher, pas de zoom par double toucher.

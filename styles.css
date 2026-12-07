@@ -103,6 +103,13 @@ input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visibl
 :root[data-theme="dark"] .etape.suivante { color: #0e1530; }
 :root[data-theme="dark"] .etape.suivante small { color: rgba(14,21,48,.75); }
 :root[data-theme="dark"] .etape.suivante .num { border-color: rgba(14,21,48,.5); color: #0e1530; }
+.etape .afaire { flex: none; align-self: center; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.2); font: 600 12px/1.3 var(--sans); }
+/* Tache jamais scannee : contour bleu et pastille « A faire », sans remplissage */
+.etape.suivante.vierge, :root[data-theme="dark"] .etape.suivante.vierge { background: var(--surface); border-color: var(--accent); color: var(--ink); }
+.etape.suivante.vierge small, :root[data-theme="dark"] .etape.suivante.vierge small { color: var(--muted); }
+.etape.suivante.vierge .num, :root[data-theme="dark"] .etape.suivante.vierge .num { border-color: var(--accent); color: var(--accent-ink); }
+.etape.vierge .afaire { background: var(--accent-soft); color: var(--accent-ink); }
+:root[data-theme="dark"] .etape.suivante:not(.vierge) .afaire { background: rgba(14,21,48,.18); }
 .etape.fait .num { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
 .etape.manque .num { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
 .etape.choisie { outline: 3px solid var(--accent-line); outline-offset: 1px; }
