@@ -23,7 +23,12 @@
   --ok: #7cc48b; --ok-soft: #1b3323; --danger: #ff8a7a; --danger-soft: #3c1f1b; color-scheme: dark;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--sans); border-top: 3px solid var(--accent); -webkit-text-size-adjust: 100%; }
+/* Rendu « appli » : pas d'effet elastique ni de tirer-pour-rafraichir, pas de flash gris au toucher,
+   pas de zoom par double tap. Le pied de page reste en bas : une page courte ne defile pas du tout. */
+html { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--sans); border-top: 3px solid var(--accent); -webkit-text-size-adjust: 100%;
+  min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overscroll-behavior: none; }
+button, .etape, .pill, .pas, .seg, .photo-btn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .hidden { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 h1, h2, h3 { margin: 0; }
@@ -39,7 +44,7 @@ h1, h2, h3 { margin: 0; }
 .pill.icone { width: 36px; padding: 0; border: 0; background: none; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
 .pill.icone:hover { background: var(--sunk); color: var(--ink); }
 
-main { max-width: 1100px; margin: 0 auto; padding: 16px 16px 24px; }
+main { width: 100%; flex: 1 0 auto; max-width: 1100px; margin: 0 auto; padding: 16px 16px 24px; }
 .vue { display: grid; gap: 14px; }
 #vueTache { max-width: 620px; margin: 0 auto; }
 .chargement { text-align: center; color: var(--muted); padding: 60px 0; margin: 0; }
@@ -164,7 +169,7 @@ details.card[open] > summary { margin-bottom: 12px; }
 .chips button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
 .chips button:hover { background: var(--danger-soft); color: var(--danger); }
 
-footer { max-width: 1100px; margin: 0 auto; padding: 8px 16px 28px; text-align: center; color: var(--muted); font-size: 12.5px; }
+footer { width: 100%; max-width: 1100px; margin: 0 auto; padding: 8px 16px calc(28px + env(safe-area-inset-bottom)); text-align: center; color: var(--muted); font-size: 12.5px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: 15px; transition: .2s; z-index: 50; max-width: calc(100vw - 32px); }
 .toast.on { opacity: 1; transform: translateX(-50%); }
 dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--ink); width: min(720px, calc(100vw - 24px)); box-shadow: 0 12px 40px rgba(0,0,0,.25); }

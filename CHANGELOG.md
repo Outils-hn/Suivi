@@ -1,5 +1,10 @@
 # Journal des versions de Suivi
 
+## 0.2 — 7 décembre 2026
+- Nouveauté : l'appli se comporte davantage comme une vraie appli sur téléphone. La page ne rebondit plus quand on la tire, une page courte ne bouge plus du tout, et installée sur l'écran d'accueil elle s'ouvre en plein écran.
+- Pas de tirer-pour-rafraîchir, pas de flash gris au toucher, pas de zoom par double toucher.
+- Réglages d'installation pour iPhone et Android (nom, orientation portrait, barre d'état).
+
 ## 0.1 — 5 décembre 2026
 - Nouveauté : première version de démo. On scanne le QR code de la feuille de colisage et on indique en un clic où en est la tâche : prête à la logistique, partie au chantier, reçue au chantier.
 - Identification sans compte : prénom choisi dans une liste et code PIN commun, retenus par le téléphone.
