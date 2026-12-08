@@ -1,5 +1,10 @@
 # Journal des versions de Suivi
 
+## 0.5 — 8 décembre 2026
+- Nouveauté : le scanner lit mieux les QR codes, même petits ou un peu loin. La caméra filme en haute définition et l'appli lit le centre de l'image sans le réduire.
+- Mise au point automatique en continu quand le téléphone le permet (Android).
+- Petite aide sous le cadre : reculer à 25–30 cm si l'image est floue.
+
 ## 0.4 — 7 décembre 2026
 - Nouveauté : bouton « Scanner » dans l'appli. On vise le QR code de la feuille et la tâche s'ouvre directement, sans passer par la bannière de l'appareil photo, et en restant dans l'appli installée.
 - Un QR code qui n'est pas une feuille de colisage est refusé. Si la caméra est refusée, on peut taper le numéro de la tâche.

@@ -1,6 +1,6 @@
 // Suivi - fonctions pures (sans page), testees par tests/core.test.js
 
-export const VERSION = "0.4";
+export const VERSION = "0.5";
 
 // Les 3 etapes du parcours d'une tache
 export const ETAPES = [

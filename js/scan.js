@@ -25,13 +25,16 @@ async function preparerLecteur() {
     });
   }
   lecteur = async (video, canvas) => {
-    // Image reduite (720 px max) : assez pour lire une feuille A4, et rapide sur un vieux telephone
+    // On ne lit que le carre central (la zone du cadre de visee), en pleine definition :
+    // un petit QR vu de loin garde assez de pixels. Reduit a 1000 px max pour rester rapide.
     const w = video.videoWidth, h = video.videoHeight;
     if (!w || !h) return "";
-    const k = Math.min(1, 720 / Math.max(w, h));
-    canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+    const cote = Math.round(Math.min(w, h) * 0.75);
+    const sx = Math.round((w - cote) / 2), sy = Math.round((h - cote) / 2);
+    const k = Math.min(1, 1000 / cote);
+    canvas.width = canvas.height = Math.round(cote * k);
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, sx, sy, cote, cote, 0, 0, canvas.width, canvas.height);
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
     return window.jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" })?.data ?? "";
   };
@@ -66,13 +69,21 @@ export async function lancerScan({ interpreter, surTache, el }) {
   el.message.className = "scan-msg";
   el.secours.classList.add("hidden");
   try {
-    flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+    // Haute definition demandee (sinon la camera envoie souvent du 640 x 480, trop peu pour un QR de 4 cm)
+    flux = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false,
+    });
   } catch (e) {
     el.message.textContent = texteErreurCamera(e);
     el.message.className = "scan-msg erreur";
     el.secours.classList.remove("hidden");
     return;
   }
+  // Mise au point automatique en continu quand le telephone le permet (Android ; Safari l'ignore)
+  try {
+    const piste = flux.getVideoTracks()[0];
+    if (piste?.getCapabilities?.().focusMode?.includes("continuous")) await piste.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+  } catch (e) { /* reglage non disponible : sans gravite */ }
   el.video.srcObject = flux;
   try { await el.video.play(); } catch (e) { /* iPhone : la lecture demarre quand meme (muted + playsinline) */ }
 

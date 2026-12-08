@@ -82,10 +82,12 @@ function fausseCamera(d) {
   try { delete window.BarcodeDetector; } catch (e) { /* absent */ }
   navigator.mediaDevices.getUserMedia = async () => {
     if (d.refus) throw new DOMException("Permission refusee", "NotAllowedError");
-    const cv = document.createElement("canvas"); cv.width = 640; cv.height = 480;
+    // Par defaut une image Full HD avec un petit QR (vu de loin) : verifie la lecture du centre en pleine definition
+    const L = d.l || 1920, H = d.h || 1080, T = d.taille || 190;
+    const cv = document.createElement("canvas"); cv.width = L; cv.height = H;
     const ctx = cv.getContext("2d"); const img = new Image(); img.src = d.src;
     window.__qr = (s) => { img.src = s; };
-    const dessiner = () => { ctx.fillStyle = "#d9d6cf"; ctx.fillRect(0, 0, 640, 480); if (img.complete && img.naturalWidth) ctx.drawImage(img, 180, 100, 280, 280); requestAnimationFrame(dessiner); };
+    const dessiner = () => { ctx.fillStyle = "#d9d6cf"; ctx.fillRect(0, 0, L, H); if (img.complete && img.naturalWidth) ctx.drawImage(img, (L - T) / 2, (H - T) / 2, T, T); requestAnimationFrame(dessiner); };
     dessiner();
     window.__flux = cv.captureStream(15);
     return window.__flux;
@@ -261,6 +263,7 @@ await step("Scanner integre : QR etranger refuse, puis bonne tache ouverte dans 
   verif("Gros bouton Scanner sur telephone", await visible(page, "#scanGrand"));
   verif("Icone Scanner dans le bandeau", await visible(page, "#scanBtn"));
   await page.click("#scanGrand");
+  verif("Aide « recule un peu » sous le cadre", await visible(page, ".scan-aide"));
   await page.waitForFunction(() => document.getElementById("scanMsg").textContent.includes("pas une feuille"), null, { timeout: 8000 });
   verif("QR etranger refuse", await page.locator("#dScan").evaluate((d) => d.open));
   await page.screenshot({ path: `${OUT}/11-scan-qr-etranger.png` });

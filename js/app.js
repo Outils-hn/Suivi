@@ -3,8 +3,8 @@
 import {
   ETAPES, etape, statut, etapeSuivante, numeroDepuisUrl, colisParDefaut, bornerColis, texteIncomplet,
   texteColis, dateCourte, secondesPourAnnuler, minSec, tailleReduite, filtrerTaches, numeroDepuisScan,
-} from "./core.js";
-import { lancerScan, arreterScan } from "./scan.js";
+} from "./core.js?v=0.5";
+import { lancerScan, arreterScan } from "./scan.js?v=0.5";
 
 const SB = "https://dtxgvwaqjmmffiiohika.supabase.co";
 const CLE_PUBLIQUE = "sb_publishable_yEWGxFFSLTE1lJRXnFUmpg_dMwa6LxW";
