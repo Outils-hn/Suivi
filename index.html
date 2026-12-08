@@ -19,7 +19,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preload" href="fonts/Geist-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=0.4">
+<link rel="stylesheet" href="styles.css?v=0.5">
 </head>
 <body>
 <header class="topbar">
@@ -156,7 +156,7 @@
   </section>
 </main>
 
-<footer>Suivi v0.4 · Conçu par Hugo N. · 2026</footer>
+<footer>Suivi v0.5 · Conçu par Hugo N. · 2026</footer>
 
 <dialog id="dPhoto" aria-label="Photo">
   <div class="photo-grand"><img id="dPhotoImg" alt="Photo du passage"><p class="hint" id="dPhotoEtat"></p>
@@ -171,6 +171,7 @@
   </div>
   <div class="scan-bas">
     <p class="scan-msg" id="scanMsg" role="status"></p>
+    <p class="scan-aide">Flou ? Recule un peu : 25 à 30 cm de la feuille.</p>
     <form class="ligne hidden" id="scanSecours" autocomplete="off">
       <input id="scanNum" placeholder="ex. T1234" aria-label="Numéro de tâche">
       <button class="btn" type="submit">Ouvrir</button>
@@ -179,6 +180,6 @@
   </div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=0.4"></script>
+<script type="module" src="js/app.js?v=0.5"></script>
 </body>
 </html>
