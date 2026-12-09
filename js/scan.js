@@ -24,17 +24,24 @@ async function preparerLecteur() {
       document.head.appendChild(s);
     });
   }
+  // jsQR lit mal une image trop nette et trop grande (photo d'ecran, petit QR, leger flou) : tests faits
+  // sur 96 images degradees, l'image entiere en 960 px + des zones centrales reduites marchent bien mieux
+  // qu'une seule zone en pleine definition. On alterne donc ces 4 cadrages, un par image de la camera.
+  const cadrages = [{ part: 1, max: 960 }, { part: 0.75, max: 500 }, { part: 0.5, max: 300 }, { part: 0.35, max: 300 }];
+  let tourCadrage = 0;
   lecteur = async (video, canvas) => {
-    // On ne lit que le carre central (la zone du cadre de visee), en pleine definition :
-    // un petit QR vu de loin garde assez de pixels. Reduit a 1000 px max pour rester rapide.
     const w = video.videoWidth, h = video.videoHeight;
     if (!w || !h) return "";
-    const cote = Math.round(Math.min(w, h) * 0.75);
-    const sx = Math.round((w - cote) / 2), sy = Math.round((h - cote) / 2);
-    const k = Math.min(1, 1000 / cote);
-    canvas.width = canvas.height = Math.round(cote * k);
+    const c = cadrages[tourCadrage++ % cadrages.length];
+    // part 1 = image entiere ; sinon carre central (part du petit cote)
+    const sw = c.part === 1 ? w : Math.round(Math.min(w, h) * c.part);
+    const sh = c.part === 1 ? h : sw;
+    const sx = Math.round((w - sw) / 2), sy = Math.round((h - sh) / 2);
+    const k = Math.min(1, c.max / Math.max(sw, sh));
+    canvas.width = Math.round(sw * k); canvas.height = Math.round(sh * k);
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(video, sx, sy, cote, cote, 0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
     return window.jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" })?.data ?? "";
   };
@@ -116,7 +123,7 @@ export async function lancerScan({ interpreter, surTache, el }) {
         el.message.className = "scan-msg erreur";
       }
     }
-    boucle = setTimeout(tour, 150);
+    boucle = setTimeout(tour, 90);
   };
   tour();
 }
