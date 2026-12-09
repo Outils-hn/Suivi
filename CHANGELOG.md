@@ -1,5 +1,11 @@
 # Journal des versions de Suivi
 
+## 0.9 — 9 décembre 2026
+- Nouveauté : à la logistique, on scanne la tâche colisée, on indique le nombre de colis et on touche la zone de stockage (Pyramide, Quai A, Quai B). La page de la tâche affiche ensuite en grand où elle se trouve.
+- « Elle a bougé » : changer de zone en deux touches, le déplacement reste dans l'historique.
+- Toutes les tâches : colonne Zone et filtre par zone. Plusieurs zones possibles si les colis sont séparés.
+- Les étapes Parti / Reçu au chantier restent comme avant ; une fois partie, la tâche n'a plus de zone.
+
 ## 0.8 — 9 décembre 2026
 - Nouveauté : le scanner de l'appli lit bien mieux les QR codes petits, un peu flous ou affichés sur un écran. La version 0.5 avait empiré la lecture sur iPhone ; c'est corrigé.
 - L'appli essaie maintenant plusieurs cadrages de l'image, l'un après l'autre (image entière, puis zones centrales).

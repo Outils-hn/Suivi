@@ -19,7 +19,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preload" href="fonts/Geist-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=0.8">
+<link rel="stylesheet" href="styles.css?v=0.9">
 </head>
 <body>
 <header class="topbar">
@@ -71,6 +71,12 @@
       <h2 class="numero" id="tNumero"></h2>
       <div class="etat"><span class="badge" id="tBadge"></span><span class="muted" id="tDernier"></span></div>
       <p class="alerte danger hidden" id="tIncomplet" role="status"></p>
+      <!-- Ou est la tache a la logistique (tant qu'elle n'est pas partie) -->
+      <div class="zone-ici hidden" id="tZone">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>
+        <div class="zone-txt"><span class="lbl">Zone de stockage</span><b id="tZoneNom"></b><small id="tZoneQui"></small></div>
+        <button type="button" class="btn ghost petit" id="tZoneBouge">Elle a bougé</button>
+      </div>
     </div>
 
     <div class="card confirme hidden" id="confirme" role="status">
@@ -91,7 +97,12 @@
           <button type="button" class="pas" id="fePlus" aria-label="Un colis de plus">+</button>
         </div>
       </div>
-      <div class="f">
+      <div class="f hidden" id="feZonesBloc">
+        <span class="lbl" id="feZonesLbl">Zone de stockage</span>
+        <div class="zones" id="feZones" role="group" aria-labelledby="feZonesLbl"></div>
+        <small class="hint" id="feZonesAide">Plusieurs zones possibles si les colis sont séparés.</small>
+      </div>
+      <div class="f" id="fePhotoBloc">
         <span class="lbl">Photo (facultatif)</span>
         <label class="photo-btn" id="fePhotoBtn">
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
@@ -140,9 +151,13 @@
           <button type="button" data-g="recu" role="radio" aria-checked="false">Reçues</button>
         </div>
       </div>
+      <div class="zones-filtre hidden" id="filtreZonesBloc">
+        <span class="lbl">Zone</span>
+        <div class="seg" id="filtreZones" role="radiogroup" aria-label="Filtrer par zone de stockage"></div>
+      </div>
       <div class="tbl-wrap">
         <table class="tbl" id="tableTaches">
-          <thead><tr><th>Tâche</th><th class="c-chantier">Chantier</th><th>État</th><th>Colis</th><th>Dernier passage</th></tr></thead>
+          <thead><tr><th>Tâche</th><th class="c-chantier">Chantier</th><th>État</th><th class="c-zone">Zone</th><th>Colis</th><th>Dernier passage</th></tr></thead>
           <tbody id="lignesTaches"></tbody>
         </table>
       </div>
@@ -162,7 +177,7 @@
   </section>
 </main>
 
-<footer>Suivi v0.8 · Conçu par Hugo N. · 2026</footer>
+<footer>Suivi v0.9 · Conçu par Hugo N. · 2026</footer>
 
 <dialog id="dPhoto" aria-label="Photo">
   <div class="photo-grand"><img id="dPhotoImg" alt="Photo du passage"><p class="hint" id="dPhotoEtat"></p>
@@ -187,6 +202,6 @@
   </div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=0.8"></script>
+<script type="module" src="js/app.js?v=0.9"></script>
 </body>
 </html>
