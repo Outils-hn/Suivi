@@ -15,7 +15,7 @@ let AxeBuilder = null;
 try { AxeBuilder = (await import("@axe-core/playwright")).default; } catch (e) { /* pas installe en local */ }
 
 // ---------- Fausse base (memes regles que le script SQL) ----------
-const db = { pin: "482913", personnes: ["Hugo", "Marco"], taches: new Map(), evts: [], photos: new Map(), id: 0 };
+const db = { pinRequis: false, pin: "482913", personnes: ["Hugo", "Marco"], taches: new Map(), evts: [], photos: new Map(), id: 0 };
 const PRETS = ["pret", "parti", "recu"];
 function recalculer(t) {
   const ev = db.evts.filter((e) => e.tache === t.numero).sort((a, b) => b.id - a.id);
@@ -26,9 +26,9 @@ function recalculer(t) {
 const tacheJson = (t) => ({ ...t, evenements: db.evts.filter((e) => e.tache === t.numero).sort((a, b) => b.id - a.id).map(({ tache, ...e }) => e) });
 const actifs = () => [...db.personnes].sort();
 function repondre(nom, a) {
-  if (a.p_pin !== db.pin) return { ok: false, error: "Code PIN incorrect." };
+  if (db.pinRequis && a.p_pin !== db.pin) return { ok: false, error: "Code PIN incorrect." };
   switch (nom) {
-    case "suivi_verifier": return { ok: true, personnes: actifs() };
+    case "suivi_verifier": return { ok: true, pin_requis: db.pinRequis, personnes: actifs() };
     case "suivi_tache": { const t = db.taches.get(a.p_numero.trim()); return { ok: true, tache: t ? tacheJson(t) : { numero: a.p_numero.trim(), statut: "nouveau", evenements: [] } }; }
     case "suivi_enregistrer": {
       if (!PRETS.includes(a.p_etape)) return { ok: false, error: "Étape inconnue." };
@@ -118,18 +118,32 @@ async function a11y(page, nom) {
 
 let etatConnecte = null;
 
-await step("Premier scan sur telephone : PIN puis prenom", async () => {
+await step("Premier scan sur telephone : prenom seul (pas de PIN)", async () => {
+  // Prenom tape a la main : nouveau prenom ajoute a la liste
+  const n = await ouvrir("?t=T1234", { largeur: 390, hauteur: 844 });
+  await n.page.locator("#choixPrenom:not(.hidden)").waitFor();
+  verif("Pas de champ PIN", !(await visible(n.page, "#formPin")));
+  await n.page.click("#prenomOk");
+  verif("Prenom vide refuse", (await txt(n.page, "#prenomErreur")).includes("prénom"));
+  await n.page.fill("#prenomSaisi", "  luca ");
+  await n.page.screenshot({ path: `${OUT}/01-prenom-saisi-telephone.png` });
+  await n.page.click("#prenomOk");
+  await n.page.locator("#vueTache:not(.hidden)").waitFor();
+  verif("Prenom tape : majuscule et ajout a la liste", db.personnes.includes("Luca") && (await n.page.evaluate(() => localStorage.getItem("suivi-prenom"))) === "Luca");
+  await n.page.click("#personneBtn");
+  await n.page.locator("#choixPrenom:not(.hidden)").waitFor();
+  await n.page.fill("#prenomSaisi", "hugo"); await n.page.click("#prenomOk");
+  await n.page.locator("#vueTache:not(.hidden)").waitFor();
+  verif("Prenom deja connu reconnu (pas de doublon)", db.personnes.filter((p) => p.toLowerCase() === "hugo").length === 1 && (await n.page.evaluate(() => localStorage.getItem("suivi-prenom"))) === "Hugo");
+  await n.c.close();
+  db.personnes = db.personnes.filter((p) => p !== "Luca");
+
   const { c, page } = await ouvrir("?t=T1234", { largeur: 390, hauteur: 844 });
   verif("Titre Suivi", (await page.title()).includes("Suivi"));
   verif("Identification affichee sans compte", await visible(page, "#vueIdent"));
   verif("Pas de garde de compte (garde.js absent)", !(await page.content()).includes("garde.js"));
-  await page.screenshot({ path: `${OUT}/01-pin-telephone.png` });
-  await page.fill("#pin", "111111"); await page.click("#pinOk");
-  await page.waitForTimeout(200);
-  verif("PIN faux refuse", (await txt(page, "#pinErreur")).includes("PIN incorrect"));
-  await page.fill("#pin", "482913"); await page.click("#pinOk");
   await page.locator("#listePrenoms button").first().waitFor();
-  verif("Liste des prenoms", (await page.locator("#listePrenoms button").count()) === 2);
+  verif("Raccourcis des prenoms connus", (await page.locator("#listePrenoms button").count()) === 2);
   await page.screenshot({ path: `${OUT}/02-prenom-telephone.png` });
   await page.click('#listePrenoms button[data-p="Hugo"]');
   await page.locator("#vueTache:not(.hidden)").waitFor();
@@ -298,11 +312,15 @@ await step("Scanner integre : camera refusee, saisie a la main", async () => {
   await o.c.close();
 });
 
-await step("Changement de PIN : retour a l'identification", async () => {
-  db.pin = "999999";
+await step("PIN remis par la base : le code est demande", async () => {
+  db.pinRequis = true; db.pin = "999999";
   const { c, page } = await ouvrir("?t=T1234", { largeur: 390, hauteur: 844, etat: etatConnecte });
-  await page.locator("#vueIdent:not(.hidden)").waitFor();
-  verif("Message PIN change", (await txt(page, "#pinErreur")).includes("a changé"));
+  await page.locator("#formPin:not(.hidden)").waitFor();
+  verif("Champ PIN affiche quand la base l'exige", await visible(page, "#pin"));
+  await page.screenshot({ path: `${OUT}/14-pin-remis.png` });
+  await page.fill("#pin", "111111"); await page.click("#pinOk");
+  await page.waitForTimeout(200);
+  verif("PIN faux refuse", (await txt(page, "#pinErreur")).includes("PIN incorrect"));
   await page.fill("#pin", "999999"); await page.click("#pinOk");
   await page.locator("#listePrenoms button").first().waitFor();
   verif("Nouveau PIN accepte", true);

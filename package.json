@@ -1,6 +1,6 @@
 {
   "name": "suivi",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Suivi des colis par QR code entre la logistique et le chantier",
   "type": "module",

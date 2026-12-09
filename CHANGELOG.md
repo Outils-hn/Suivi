@@ -1,5 +1,10 @@
 # Journal des versions de Suivi
 
+## 0.6 — 9 décembre 2026
+- Nouveauté : plus de code PIN pour la démo. On écrit simplement son prénom la première fois (ou on le touche s'il est déjà connu), et le téléphone s'en souvient.
+- Un nouveau prénom rejoint tout seul la liste des personnes.
+- Le code peut être remis à tout moment depuis la base (réglage « pin_requis »), sans changer l'appli.
+
 ## 0.5 — 8 décembre 2026
 - Nouveauté : le scanner lit mieux les QR codes, même petits ou un peu loin. La caméra filme en haute définition et l'appli lit le centre de l'image sans le réduire.
 - Mise au point automatique en continu quand le téléphone le permet (Android).

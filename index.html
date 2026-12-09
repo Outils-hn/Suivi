@@ -19,7 +19,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preload" href="fonts/Geist-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=0.5">
+<link rel="stylesheet" href="styles.css?v=0.6">
 </head>
 <body>
 <header class="topbar">
@@ -51,9 +51,14 @@
         <button class="btn grand" type="submit" id="pinOk">Continuer</button>
       </form>
       <div id="choixPrenom" class="hidden">
-        <p class="lbl">Qui es-tu ?</p>
+        <form id="formPrenom" autocomplete="off">
+          <label class="f"><span class="lbl">Ton prénom ?</span>
+            <input id="prenomSaisi" maxlength="40" autocapitalize="words" autocomplete="given-name" placeholder="ex. Marco" enterkeyhint="go"></label>
+          <p class="erreur" id="prenomErreur" role="alert"></p>
+          <button class="btn grand" type="submit" id="prenomOk">C'est moi</button>
+        </form>
+        <p class="lbl" id="dejaLbl">Ou touche ton prénom :</p>
         <div class="prenoms" id="listePrenoms"></div>
-        <p class="hint">Ton prénom n'y est pas ? Demande au bureau de l'ajouter.</p>
       </div>
       <p class="hint">Ton téléphone retiendra ton choix.</p>
     </div>
@@ -156,7 +161,7 @@
   </section>
 </main>
 
-<footer>Suivi v0.5 · Conçu par Hugo N. · 2026</footer>
+<footer>Suivi v0.6 · Conçu par Hugo N. · 2026</footer>
 
 <dialog id="dPhoto" aria-label="Photo">
   <div class="photo-grand"><img id="dPhotoImg" alt="Photo du passage"><p class="hint" id="dPhotoEtat"></p>
@@ -180,6 +185,6 @@
   </div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=0.5"></script>
+<script type="module" src="js/app.js?v=0.6"></script>
 </body>
 </html>

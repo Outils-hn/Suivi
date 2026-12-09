@@ -71,11 +71,15 @@ language sql stable security definer set search_path = public as $$
   select encode(sha256(convert_to((select valeur from public.suivi_parametres where cle = 'sel') || coalesce(p_pin, ''), 'UTF8')), 'hex');
 $$;
 
--- Renvoie null si le PIN est bon, sinon le message d'erreur a afficher
+-- Renvoie null si le PIN est bon (ou si le PIN n'est pas demande), sinon le message d'erreur a afficher
 create or replace function public._suivi_controle(p_pin text) returns text
 language plpgsql security definer set search_path = public as $$
 declare v_attendu text; v_essais int;
 begin
+  -- Reglage « pin_requis » = 'non' : acces avec le prenom seul (demo)
+  if coalesce((select valeur from public.suivi_parametres where cle = 'pin_requis'), 'oui') = 'non' then
+    return null;
+  end if;
   select count(*) into v_essais from public.suivi_essais where moment > now() - interval '10 minutes';
   if v_essais >= 30 then
     return 'Trop d''essais de code faux. Réessaie dans 10 minutes.';
@@ -137,8 +141,9 @@ declare e text;
 begin
   e := public._suivi_controle(p_pin);
   if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
-  return jsonb_build_object('ok', true, 'personnes', coalesce(
-    (select jsonb_agg(prenom order by prenom) from public.suivi_personnes where actif), '[]'::jsonb));
+  return jsonb_build_object('ok', true,
+    'pin_requis', coalesce((select valeur from public.suivi_parametres where cle = 'pin_requis'), 'oui') <> 'non',
+    'personnes', coalesce((select jsonb_agg(prenom order by prenom) from public.suivi_personnes where actif), '[]'::jsonb));
 end $$;
 
 -- Une tache et ses passages (tache vide si elle n'a jamais ete scannee)
@@ -277,6 +282,10 @@ insert into public.suivi_parametres (cle, valeur) values ('sel', encode(sha256(c
 on conflict (cle) do nothing;
 insert into public.suivi_parametres (cle, valeur) values ('pin', public._suivi_empreinte('000000'))
 on conflict (cle) do update set valeur = excluded.valeur;
+
+-- PIN demande ou non : 'non' = prenom seul (demo). Pour remettre le code : update ... set valeur = 'oui'.
+insert into public.suivi_parametres (cle, valeur) values ('pin_requis', 'non')
+on conflict (cle) do nothing;
 
 -- Un premier prenom pour pouvoir entrer (les autres s'ajoutent dans l'appli)
 insert into public.suivi_personnes (prenom) values ('Hugo') on conflict (prenom) do nothing;
