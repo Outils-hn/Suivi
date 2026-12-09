@@ -74,6 +74,7 @@ input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visibl
 .ident { max-width: 440px; width: 100%; margin: 24px auto 0; }
 .ident form { display: grid; gap: 12px; }
 #pin { font-size: 24px; letter-spacing: .3em; text-align: center; }
+#formPrenom { margin-bottom: 18px; }
 .prenoms { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
 .prenoms button { min-height: 56px; border: 1.5px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: 500 17px var(--sans); cursor: pointer; }
 .prenoms button:hover { border-color: var(--accent); background: var(--accent-soft); }

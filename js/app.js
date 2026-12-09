@@ -1,10 +1,10 @@
-// Suivi - la page : identification (PIN + prenom), page d'une tache (scan), liste de toutes les taches.
+// Suivi - la page : identification (prenom, + PIN si la base l'exige), page d'une tache (scan), liste de toutes les taches.
 // Tout passe par les fonctions suivi_* de Supabase (voir supabase/suivi.sql), qui verifient le PIN.
 import {
   ETAPES, etape, statut, etapeSuivante, numeroDepuisUrl, colisParDefaut, bornerColis, texteIncomplet,
   texteColis, dateCourte, secondesPourAnnuler, minSec, tailleReduite, filtrerTaches, numeroDepuisScan,
-} from "./core.js?v=0.5";
-import { lancerScan, arreterScan } from "./scan.js?v=0.5";
+} from "./core.js?v=0.6";
+import { lancerScan, arreterScan } from "./scan.js?v=0.6";
 
 const SB = "https://dtxgvwaqjmmffiiohika.supabase.co";
 const CLE_PUBLIQUE = "sb_publishable_yEWGxFFSLTE1lJRXnFUmpg_dMwa6LxW";
@@ -73,8 +73,9 @@ async function rpc(nom, args) {
 /** Erreur pendant une action : PIN change -> retour a l'identification, sinon message. */
 function gererErreur(e, cible) {
   if (e instanceof ErreurPin) {
+    const avait = !!pin;
     ecrire(K_PIN, ""); pin = "";
-    montrerIdent("Le code PIN a changé : entre le nouveau.");
+    montrerIdent(avait ? "Le code PIN a changé : entre le nouveau." : "");
     return;
   }
   if (cible) cible.textContent = e.message; else toast(e.message);
@@ -84,10 +85,10 @@ function gererErreur(e, cible) {
 function montrer(id) {
   for (const v of ["vueChargement", "vueIdent", "vueTache", "vueListe"]) $(v).classList.toggle("hidden", v !== id);
   const pb = $("personneBtn");
-  pb.classList.toggle("hidden", !(pin && prenom) || id === "vueIdent");
+  pb.classList.toggle("hidden", !prenom || id === "vueIdent");
   pb.textContent = prenom;
   pb.setAttribute("aria-label", `${prenom} : changer de personne`);
-  $("scanBtn").classList.toggle("hidden", !(pin && prenom) || id === "vueIdent");
+  $("scanBtn").classList.toggle("hidden", !prenom || id === "vueIdent");
 }
 
 // ---------- Navigation dans l'appli (sans recharger la page) ----------
@@ -138,7 +139,8 @@ $("scanSecours").addEventListener("submit", (ev) => {
 });
 
 function demarrer() {
-  if (!pin || !prenom) { montrerIdent(); return; }
+  // Le PIN n'est demande que si la base l'exige (reglage pin_requis) : sinon le prenom suffit
+  if (!prenom) { montrerIdent(); return; }
   if (numero) ouvrirTache(); else ouvrirListe();
 }
 
@@ -146,7 +148,10 @@ function demarrer() {
 function montrerIdent(message = "") {
   montrer("vueIdent");
   $("pinErreur").textContent = message;
-  if (pin) { chargerPrenoms(); return; }
+  if (message) { montrerFormPin(); return; }
+  chargerPrenoms();
+}
+function montrerFormPin() {
   $("formPin").classList.remove("hidden");
   $("choixPrenom").classList.add("hidden");
   $("pin").value = "";
@@ -156,15 +161,18 @@ function montrerIdent(message = "") {
 async function chargerPrenoms() {
   try {
     const res = await rpc("suivi_verifier", { p_pin: pin });
+    personnesConnues = res.personnes;
     $("formPin").classList.add("hidden");
     $("choixPrenom").classList.remove("hidden");
-    $("listePrenoms").innerHTML = res.personnes.length
-      ? res.personnes.map((p) => `<button type="button" data-p="${esc(p)}">${esc(p)}</button>`).join("")
-      : '<p class="hint" style="margin:0">Aucun prénom pour l\'instant.</p>';
+    $("prenomErreur").textContent = "";
+    $("prenomSaisi").value = "";
+    $("dejaLbl").classList.toggle("hidden", !res.personnes.length);
+    $("listePrenoms").innerHTML = res.personnes.map((p) => `<button type="button" data-p="${esc(p)}">${esc(p)}</button>`).join("");
   } catch (e) {
-    $("formPin").classList.remove("hidden");
-    $("choixPrenom").classList.add("hidden");
-    gererErreur(e, $("pinErreur"));
+    // PIN demande par la base (et absent ou faux) : on affiche le champ du code
+    if (e instanceof ErreurPin) { montrerFormPin(); if (pin) $("pinErreur").textContent = e.message; return; }
+    montrerFormPin();
+    $("pinErreur").textContent = e.message;
   }
 }
 
@@ -182,6 +190,27 @@ $("formPin").addEventListener("submit", async (ev) => {
     $("pinErreur").textContent = e.message;
   } finally {
     $("pinOk").disabled = false;
+  }
+});
+
+let personnesConnues = [];
+/** Prenom tape a la main : majuscule au debut ; s'il est nouveau, il rejoint la liste. */
+$("formPrenom").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  let v = $("prenomSaisi").value.trim().replace(/\s+/g, " ");
+  if (!v) { $("prenomErreur").textContent = "Écris ton prénom."; return; }
+  v = v.charAt(0).toLocaleUpperCase("fr-CH") + v.slice(1);
+  const deja = personnesConnues.find((p) => p.toLocaleLowerCase("fr-CH") === v.toLocaleLowerCase("fr-CH"));
+  $("prenomOk").disabled = true;
+  try {
+    if (!deja) await rpc("suivi_personne", { p_pin: pin, p_action: "ajouter", p_prenom: v });
+    prenom = deja ?? v; ecrire(K_PRENOM, prenom);
+    toast(`Bonjour ${prenom} !`);
+    demarrer();
+  } catch (e) {
+    gererErreur(e, $("prenomErreur"));
+  } finally {
+    $("prenomOk").disabled = false;
   }
 });
 
