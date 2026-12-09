@@ -1,0 +1,90 @@
+OK     Pas de champ PIN
+OK     Prenom vide refuse
+OK     Prenom tape : majuscule et ajout a la liste
+OK     Prenom deja connu reconnu (pas de doublon)
+OK     Titre Suivi
+OK     Identification affichee sans compte
+OK     Pas de garde de compte (garde.js absent)
+OK     Raccourcis des prenoms connus
+OK     Numero de tache en grand
+OK     Statut Jamais scannee
+OK     3 etapes
+OK     Premiere etape mise en avant
+OK     Tache vierge : etape 1 en contour (pas de bleu plein)
+OK     Mention A faire sur l'etape 1
+OK     Prenom dans le bandeau
+OK     Boutons d'etape assez grands pour des gants (97 px)
+OK     Pas de debordement sur telephone (scan)
+OK     Rendu appli : pas d'effet elastique
+OK     Rendu appli : page de tache sans defilement (844 > 844)
+OK     Manifeste : plein ecran, portrait, portee
+OK     Accessibilite page tache
+OK     Prenom et PIN retenus (pas de nouvelle identification)
+OK     Formulaire ouvert
+OK     Colis par defaut : 1
+OK     Bouton + : 3 colis
+OK     Apercu de la photo
+OK     Zones de stockage proposees (3 gros boutons)
+OK     Zone obligatoire
+OK     Zone touchee = selectionnee
+OK     Confirmation affichee
+OK     Bandeau « Stockée : Quai A »
+OK     Bouton Annuler avec compte a rebours (Annulable encore 5:00)
+OK     Statut Stockee
+OK     Etape suivante : Parti
+OK     Historique : 1 passage avec vignette et remarque
+OK     Photo reduite avant l'envoi (20 ko)
+OK     Photo en grand
+OK     Elle a bouge : seulement la zone
+OK     Deplacement : nouvelle zone, toujours Stockee
+OK     Historique : deplacement visible
+OK     Annuler le deplacement : retour en Quai A
+OK     Annulation : historique vide
+OK     Annulation : retour a Jamais scannee
+OK     Aucune cle envoyee comme jeton (Authorization)
+OK     Pas de zone a choisir au depart
+OK     Pas de nombre de colis au depart
+OK     Partie : plus de zone affichee
+OK     Recu : pre-rempli avec le nombre prevu
+OK     Bandeau rouge incomplet
+OK     Etapes faites cochees, reception en rouge
+OK     Historique : 3 passages
+OK     Pas de debordement (tache complete)
+OK     Chantier affiche au-dessus de la tache
+OK     Bonne tache du chantier 4521 (3 colis)
+OK     Meme numero, autre chantier : autre tache
+OK     Ancien QR sans chantier : toujours ouvert
+OK     5 taches listees (meme numero sur 2 chantiers = 2 taches)
+OK     Tache incomplete signalee
+OK     Colis recus / prevus
+OK     Filtre Incompletes
+OK     Filtre En cours
+OK     Recherche par numero
+OK     Recherche par chantier
+OK     Message si aucune tache
+OK     Filtre par zone propose (Toutes + 3 zones)
+OK     Filtre Quai B : les 2 taches stockees la
+OK     Filtre Pyramide : 2 taches (dont une sur 2 zones)
+OK     Ajout d'un prenom
+OK     Retrait d'un prenom
+OK     Pied de page avec version
+OK     Accessibilite liste
+OK     Ouvrir une tache a la main (espace et barre oblique)
+OK     Pas de debordement (liste telephone)
+OK     Accessibilite tache sombre
+OK     Gros bouton Scanner sur telephone
+OK     Icone Scanner dans le bandeau
+OK     Aide « recule un peu » sous le cadre
+OK     QR etranger refuse
+OK     Bon QR : tache ouverte dans l'appli
+OK     Fenetre de scan fermee
+OK     Camera coupee apres le scan
+OK     Bouton Retour du telephone : retour a la liste
+OK     QR dense et flou lu
+OK     Message camera refusee + saisie de secours
+OK     Accessibilite fenetre de scan
+OK     Saisie de secours : tache ouverte
+OK     Pas de gros bouton Scanner sur ordinateur
+OK     Champ PIN affiche quand la base l'exige
+OK     PIN faux refuse
+OK     Nouveau PIN accepte
