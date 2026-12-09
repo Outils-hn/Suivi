@@ -1,23 +1,34 @@
 // Suivi - fonctions pures (sans page), testees par tests/core.test.js
 
-export const VERSION = "0.8";
+export const VERSION = "0.9";
 
-// Les 3 etapes du parcours d'une tache
+// Les 3 etapes du parcours d'une tache. « zone » : on indique ou la tache est stockee a la logistique.
 export const ETAPES = [
-  { k: "pret", nom: "Prêt à la logistique", court: "Prêt", aide: "Contrôlé, nombre de colis", colis: true },
+  { k: "pret", nom: "Colisé · stocké", court: "Colisé", aide: "Nombre de colis et zone de stockage", colis: true, zone: true },
   { k: "parti", nom: "Parti au chantier", court: "Parti", aide: "Chargé dans le camion", colis: false },
   { k: "recu", nom: "Reçu au chantier", court: "Reçu", aide: "Colis comptés à l'arrivée", colis: true },
 ];
 
+// Changement de zone d'une tache stockee : pas une etape du parcours, l'etat ne change pas
+export const DEPLACE = { k: "deplace", nom: "Déplacée", court: "Déplacée", aide: "Nouvelle zone de stockage", colis: false, zone: true };
+
 export const STATUTS = {
   nouveau: { nom: "Jamais scannée", ton: "neutre" },
-  pret: { nom: "Prêt", ton: "accent" },
+  pret: { nom: "Stockée", ton: "accent" },
   parti: { nom: "En route", ton: "accent" },
   recu: { nom: "Reçu", ton: "ok" },
   incomplet: { nom: "Incomplet", ton: "danger" },
 };
 
-export const etape = (k) => ETAPES.find((e) => e.k === k) ?? null;
+export const etape = (k) => (k === "deplace" ? DEPLACE : ETAPES.find((e) => e.k === k) ?? null);
+
+/** « Quai A » ou « Pyramide + Quai B » ; "" si aucune zone. */
+export const texteZones = (z) => (Array.isArray(z) && z.length ? z.join(" + ") : "");
+
+/** Ajoute ou retire une zone de la selection (plusieurs zones possibles pour une tache). */
+export function basculerZone(liste, z) {
+  return liste.includes(z) ? liste.filter((x) => x !== z) : [...liste, z];
+}
 export const statut = (k) => STATUTS[k] ?? STATUTS.nouveau;
 
 /** Etape logique suivante (celle qu'on met en avant), null si la tache est arrivee. */
@@ -126,11 +137,12 @@ export function tailleReduite(l, h, max) {
   return { l: Math.round(l * r), h: Math.round(h * r) };
 }
 
-/** Filtre de la liste des taches : texte cherche (tache ou chantier) + groupe de statut. */
-export function filtrerTaches(taches, texte, groupe) {
+/** Filtre de la liste des taches : texte cherche (tache ou chantier) + groupe de statut + zone de stockage. */
+export function filtrerTaches(taches, texte, groupe, zone = "") {
   const q = (texte ?? "").trim().toLowerCase();
   return taches.filter((t) => {
     if (q && !t.numero.toLowerCase().includes(q) && !(t.affaire ?? "").toLowerCase().includes(q)) return false;
+    if (zone && !(t.statut === "pret" && (t.zones ?? []).includes(zone))) return false;
     if (groupe === "route") return t.statut === "pret" || t.statut === "parti";
     if (groupe === "incomplet") return t.statut === "incomplet";
     if (groupe === "recu") return t.statut === "recu";

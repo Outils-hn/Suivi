@@ -15,13 +15,14 @@ let AxeBuilder = null;
 try { AxeBuilder = (await import("@axe-core/playwright")).default; } catch (e) { /* pas installe en local */ }
 
 // ---------- Fausse base (memes regles que le script SQL) ----------
-const db = { pinRequis: false, pin: "482913", personnes: ["Hugo", "Marco"], taches: new Map(), evts: [], photos: new Map(), id: 0 };
-const PRETS = ["pret", "parti", "recu"];
+const db = { pinRequis: false, pin: "482913", personnes: ["Hugo", "Marco"], zones: ["Pyramide", "Quai A", "Quai B"], taches: new Map(), evts: [], photos: new Map(), id: 0 };
+const PRETS = ["pret", "deplace", "parti", "recu"];
 function recalculer(t) {
   const ev = db.evts.filter((e) => e.tache === t.cle).sort((a, b) => b.id - a.id);
-  const der = ev[0]?.etape, prevus = ev.find((e) => e.etape === "pret")?.nb_colis ?? null, recus = ev.find((e) => e.etape === "recu")?.nb_colis ?? null;
+  const der = ev.find((e) => e.etape !== "deplace")?.etape, prevus = ev.find((e) => e.etape === "pret")?.nb_colis ?? null, recus = ev.find((e) => e.etape === "recu")?.nb_colis ?? null;
   t.statut = !der ? "nouveau" : der === "pret" ? "pret" : der === "parti" ? "parti" : recus != null && prevus != null && recus < prevus ? "incomplet" : "recu";
   t.nb_colis_prevus = prevus; t.nb_colis_recus = der === "recu" ? recus : null; t.maj = new Date().toISOString();
+  t.zones = t.statut === "pret" ? (ev.find((e) => e.etape === "pret" || e.etape === "deplace")?.zones ?? null) : null;
 }
 const cle = (a) => `${(a.p_affaire ?? "").trim()}|${a.p_numero.trim()}`;
 const tacheJson = ({ cle: k, ...t }) => ({ ...t, evenements: db.evts.filter((e) => e.tache === k).sort((a, b) => b.id - a.id).map(({ tache, ...e }) => e) });
@@ -30,16 +31,22 @@ function repondre(nom, a) {
   if (db.pinRequis && a.p_pin !== db.pin) return { ok: false, error: "Code PIN incorrect." };
   switch (nom) {
     case "suivi_verifier": return { ok: true, pin_requis: db.pinRequis, personnes: actifs() };
-    case "suivi_tache": { const t = db.taches.get(cle(a)); return { ok: true, tache: t ? tacheJson(t) : { numero: a.p_numero.trim(), affaire: (a.p_affaire ?? "").trim(), statut: "nouveau", evenements: [] } }; }
+    case "suivi_tache": { const t = db.taches.get(cle(a)); return { ok: true, zones_dispo: db.zones, tache: t ? tacheJson(t) : { numero: a.p_numero.trim(), affaire: (a.p_affaire ?? "").trim(), statut: "nouveau", evenements: [] } }; }
     case "suivi_enregistrer": {
       if (!PRETS.includes(a.p_etape)) return { ok: false, error: "Étape inconnue." };
       if (!db.personnes.includes(a.p_prenom)) return { ok: false, error: "Prénom inconnu : choisis-le à nouveau." };
-      if (a.p_etape !== "parti" && (a.p_nb == null || a.p_nb < 0 || a.p_nb > 999)) return { ok: false, error: "Nombre de colis invalide." };
+      const zones = [...new Set((a.p_zones ?? []).filter((z) => z.trim()))].sort();
+      if (["pret", "deplace"].includes(a.p_etape)) {
+        if (!zones.length) return { ok: false, error: "Choisis la zone de stockage." };
+        if (zones.some((z) => !db.zones.includes(z))) return { ok: false, error: "Zone de stockage inconnue : recharge la page." };
+      }
+      if (a.p_etape === "deplace" && db.taches.get(cle(a))?.statut !== "pret") return { ok: false, error: "Seule une tâche stockée (pas encore partie) peut changer de zone." };
+      if (!["parti", "deplace"].includes(a.p_etape) && (a.p_nb == null || a.p_nb < 0 || a.p_nb > 999)) return { ok: false, error: "Nombre de colis invalide." };
       if (a.p_photo && !a.p_photo.startsWith("data:image/jpeg;base64,")) return { ok: false, error: "Photo refusée (trop lourde ou format inconnu)." };
       const num = cle(a);
       if (!db.taches.has(num)) db.taches.set(num, { cle: num, numero: a.p_numero.trim(), affaire: (a.p_affaire ?? "").trim(), statut: "nouveau", nb_colis_prevus: null, nb_colis_recus: null, maj: null });
       const id = ++db.id;
-      db.evts.push({ id, tache: num, etape: a.p_etape, prenom: a.p_prenom, nb_colis: a.p_etape === "parti" ? null : a.p_nb, remarque: a.p_remarque, a_photo: !!a.p_photo, vignette: a.p_photo ? a.p_vignette : null, cree: new Date().toISOString() });
+      db.evts.push({ id, tache: num, etape: a.p_etape, prenom: a.p_prenom, nb_colis: ["parti", "deplace"].includes(a.p_etape) ? null : a.p_nb, zones: ["pret", "deplace"].includes(a.p_etape) ? zones : null, remarque: a.p_remarque, a_photo: !!a.p_photo, vignette: a.p_photo ? a.p_vignette : null, cree: new Date().toISOString() });
       if (a.p_photo) db.photos.set(id, a.p_photo);
       const t = db.taches.get(num); recalculer(t);
       return { ok: true, id, tache: tacheJson(t) };
@@ -51,7 +58,7 @@ function repondre(nom, a) {
       return { ok: true, tache: tacheJson(t) };
     }
     case "suivi_photo": return db.photos.has(a.p_id) ? { ok: true, data: db.photos.get(a.p_id) } : { ok: false, error: "Photo introuvable." };
-    case "suivi_liste": return { ok: true, taches: [...db.taches.values()].sort((x, y) => (y.maj ?? "").localeCompare(x.maj ?? "")).map((t) => {
+    case "suivi_liste": return { ok: true, zones_dispo: db.zones, taches: [...db.taches.values()].sort((x, y) => (y.maj ?? "").localeCompare(x.maj ?? "")).map((t) => {
       const d = db.evts.filter((e) => e.tache === t.cle).sort((x, y) => y.id - x.id)[0];
       const { cle: _k, ...u } = t;
       return { ...u, derniere_etape: d?.etape ?? null, dernier_prenom: d?.prenom ?? null, dernier_passage: d?.cree ?? null };
@@ -182,12 +189,18 @@ await step("Etape 1 : pret a la logistique avec 3 colis et photo, puis annulatio
   await page.locator("#feApercu:not(.hidden)").waitFor({ timeout: 4000 });
   verif("Apercu de la photo", await visible(page, "#feApercuImg"));
   await page.fill("#feRemarque", "palette 2 bâchée");
+  verif("Zones de stockage proposees (3 gros boutons)", (await page.locator("#feZones button").count()) === 3);
+  await page.click("#feValider");
+  verif("Zone obligatoire", (await txt(page, "#feErreur")).includes("zone de stockage"));
+  await page.click('#feZones button[data-z="Quai A"]');
+  verif("Zone touchee = selectionnee", (await page.getAttribute('#feZones button[data-z="Quai A"]', "aria-pressed")) === "true");
   await page.screenshot({ path: `${OUT}/04-formulaire-pret-telephone.png`, fullPage: true });
   await page.click("#feValider");
   await page.locator("#confirme:not(.hidden)").waitFor();
-  verif("Confirmation affichee", (await txt(page, "#confirme")).includes("Enregistré · 3 colis") && (await txt(page, "#confirmeDetail")) === "Prêt à la logistique");
+  verif("Confirmation affichee", (await txt(page, "#confirme")).includes("Enregistré · 3 colis") && (await txt(page, "#confirmeDetail")) === "Colisé · stocké · Quai A");
+  verif("Bandeau « Stockée : Quai A »", await visible(page, "#tZone") && (await txt(page, "#tZoneNom")) === "Quai A" && (await txt(page, "#tZoneQui")).includes("Hugo"));
   verif("Bouton Annuler avec compte a rebours", (await txt(page, "#annulerBtn")) === "Annuler" && /Annulable encore (4:5\d|5:00)/.test(await txt(page, "#confirmeDelai")), await txt(page, "#confirmeDelai"));
-  verif("Statut Pret", (await txt(page, "#tBadge")) === "Prêt");
+  verif("Statut Stockee", (await txt(page, "#tBadge")) === "Stockée");
   verif("Etape suivante : Parti", await page.locator('#etapes .etape[data-k="parti"]').evaluate((b) => b.classList.contains("suivante")));
   verif("Historique : 1 passage avec vignette et remarque", (await page.locator("#histo li").count()) === 1 && (await page.locator("#histo .h-img img").count()) === 1 && (await txt(page, "#histo")).includes("palette 2 bâchée"));
   const env = db.photos.get(db.id) ?? "";
@@ -198,8 +211,22 @@ await step("Etape 1 : pret a la logistique avec 3 colis et photo, puis annulatio
   verif("Photo en grand", true);
   await page.screenshot({ path: `${OUT}/06-photo-grand-telephone.png` });
   await page.click("#dPhotoFermer");
+  // La tache change de zone (« Elle a bougé ») : pas de colis ni de photo a refaire, etat inchange
+  const idPret = db.id;
+  await page.click("#tZoneBouge");
+  verif("Elle a bouge : seulement la zone", await visible(page, "#feZonesBloc") && !(await visible(page, "#feColisBloc")) && !(await visible(page, "#fePhotoBloc")));
+  await page.click('#feZones button[data-z="Pyramide"]'); await page.click("#feValider");
+  await page.waitForFunction(() => document.getElementById("tZoneNom").textContent === "Pyramide");
+  verif("Deplacement : nouvelle zone, toujours Stockee", (await txt(page, "#tBadge")) === "Stockée" && (await txt(page, "#confirmeDetail")) === "Déplacée en Pyramide");
+  verif("Historique : deplacement visible", (await txt(page, "#histo")).includes("→ Pyramide") && (await page.locator("#histo li").count()) === 2);
+  await page.screenshot({ path: `${OUT}/05b-deplacement-telephone.png`, fullPage: true });
   await page.click("#annulerBtn");
-  await page.locator("#confirme.hidden").waitFor({ state: "attached" });
+  await page.waitForFunction(() => document.getElementById("tZoneNom").textContent === "Quai A");
+  verif("Annuler le deplacement : retour en Quai A", true);
+  // Puis on annule aussi le passage « Colisé » (encore dans les 5 minutes) pour repartir d'une tache vierge
+  repondre("suivi_annuler", { p_pin: db.pin, p_id: idPret });
+  await page.reload(); await page.locator("#vueTache:not(.hidden)").waitFor();
+  await page.waitForFunction(() => document.getElementById("tBadge").textContent === "Jamais scannée");
   verif("Annulation : historique vide", (await page.locator("#histo li").count()) === 0);
   verif("Annulation : retour a Jamais scannee", (await txt(page, "#tBadge")) === "Jamais scannée");
   verif("Aucune cle envoyee comme jeton (Authorization)", appels.every((a) => a.auth === null));
@@ -209,12 +236,14 @@ await step("Etape 1 : pret a la logistique avec 3 colis et photo, puis annulatio
 await step("Parcours complet : 3 prets, parti, 2 recus = incomplet", async () => {
   const { c, page } = await ouvrir("?t=T1234", { largeur: 390, hauteur: 844, etat: etatConnecte });
   await page.click('#etapes .etape[data-k="pret"]');
-  await page.fill("#feColis", "3"); await page.click("#feValider");
+  await page.fill("#feColis", "3"); await page.click('#feZones button[data-z="Quai B"]'); await page.click("#feValider");
   await page.locator("#confirme:not(.hidden)").waitFor();
   await page.click('#etapes .etape[data-k="parti"]');
+  verif("Pas de zone a choisir au depart", !(await visible(page, "#feZonesBloc")));
   verif("Pas de nombre de colis au depart", !(await visible(page, "#feColisBloc")));
   await page.click("#feValider");
   await page.waitForFunction(() => document.getElementById("tBadge").textContent === "En route");
+  verif("Partie : plus de zone affichee", !(await visible(page, "#tZone")));
   await page.click('#etapes .etape[data-k="recu"]');
   verif("Recu : pre-rempli avec le nombre prevu", (await page.inputValue("#feColis")) === "3");
   await page.click("#feMoins"); await page.click("#feValider");
@@ -226,11 +255,11 @@ await step("Parcours complet : 3 prets, parti, 2 recus = incomplet", async () =>
   await page.screenshot({ path: `${OUT}/07-incomplet-telephone.png`, fullPage: true });
   await c.close();
   // Une deuxieme tache, recue au complet
-  for (const [et, nb] of [["pret", 2], ["parti", null], ["recu", 2]]) repondre("suivi_enregistrer", { p_pin: db.pin, p_numero: "T1250", p_etape: et, p_prenom: "Marco", p_nb: nb });
-  repondre("suivi_enregistrer", { p_pin: db.pin, p_numero: "T1301", p_etape: "pret", p_prenom: "Marco", p_nb: 5 });
+  for (const [et, nb] of [["pret", 2], ["parti", null], ["recu", 2]]) repondre("suivi_enregistrer", { p_pin: db.pin, p_numero: "T1250", p_etape: et, p_prenom: "Marco", p_nb: nb, p_zones: ["Quai A"] });
+  repondre("suivi_enregistrer", { p_pin: db.pin, p_numero: "T1301", p_etape: "pret", p_prenom: "Marco", p_nb: 5, p_zones: ["Quai B"] });
   // Meme numero de tache sur deux chantiers : deux taches distinctes
-  repondre("suivi_enregistrer", { p_pin: db.pin, p_affaire: "4521", p_numero: "T12", p_etape: "pret", p_prenom: "Marco", p_nb: 3 });
-  repondre("suivi_enregistrer", { p_pin: db.pin, p_affaire: "3990", p_numero: "T12", p_etape: "pret", p_prenom: "Hugo", p_nb: 7 });
+  repondre("suivi_enregistrer", { p_pin: db.pin, p_affaire: "4521", p_numero: "T12", p_etape: "pret", p_prenom: "Marco", p_nb: 3, p_zones: ["Pyramide"] });
+  repondre("suivi_enregistrer", { p_pin: db.pin, p_affaire: "3990", p_numero: "T12", p_etape: "pret", p_prenom: "Hugo", p_nb: 7, p_zones: ["Quai B", "Pyramide"] });
 });
 
 await step("Chantier + tache dans le QR", async () => {
@@ -238,11 +267,11 @@ await step("Chantier + tache dans le QR", async () => {
   await page.locator("#vueTache:not(.hidden)").waitFor();
   await page.waitForFunction(() => document.getElementById("tNumero").textContent === "T12");
   verif("Chantier affiche au-dessus de la tache", (await txt(page, "#tChantier")) === "Chantier 4521 · Tâche");
-  verif("Bonne tache du chantier 4521 (3 colis)", (await txt(page, "#tDernier")).includes("Marco") && (await page.title()).startsWith("4521 · T12"));
+  verif("Bonne tache du chantier 4521 (3 colis)", (await txt(page, "#tZoneQui")).includes("Marco") && (await page.title()).startsWith("4521 · T12"));
   await page.screenshot({ path: `${OUT}/15-chantier-tache.png` });
   await page.goto(BASE + "?a=3990&t=T12"); await page.waitForFunction(() => document.getElementById("tNumero").textContent === "T12");
   await page.waitForTimeout(200);
-  verif("Meme numero, autre chantier : autre tache", (await txt(page, "#tDernier")).includes("Hugo") && (await txt(page, "#tChantier")).includes("3990"));
+  verif("Meme numero, autre chantier : autre tache", (await txt(page, "#tZoneQui")).includes("Hugo") && (await txt(page, "#tZoneNom")) === "Pyramide + Quai B" && (await txt(page, "#tChantier")).includes("3990"));
   await page.goto(BASE + "?t=T1301"); await page.waitForFunction(() => document.getElementById("tNumero").textContent === "T1301");
   verif("Ancien QR sans chantier : toujours ouvert", (await txt(page, "#tChantier")) === "Tâche");
   await c.close();
@@ -267,6 +296,13 @@ await step("Toutes les taches (ordinateur)", async () => {
   await page.fill("#recherche", "zzz");
   verif("Message si aucune tache", await visible(page, "#listeVide"));
   await page.fill("#recherche", "");
+  verif("Filtre par zone propose (Toutes + 3 zones)", (await page.locator("#filtreZones button").count()) === 4);
+  await page.click('#filtreZones button[data-zf="Quai B"]');
+  verif("Filtre Quai B : les 2 taches stockees la", (await page.locator("#lignesTaches tr").count()) === 2 && (await txt(page, "#lignesTaches")).includes("Quai B"));
+  await page.click('#filtreZones button[data-zf="Pyramide"]');
+  verif("Filtre Pyramide : 2 taches (dont une sur 2 zones)", (await page.locator("#lignesTaches tr").count()) === 2 && (await txt(page, "#lignesTaches")).includes("Pyramide + Quai B"));
+  await page.screenshot({ path: `${OUT}/08b-liste-filtre-zone.png`, fullPage: true });
+  await page.click('#filtreZones button[data-zf=""]');
   await page.click("#personnes summary");
   await page.fill("#nouveauPrenom", "Paul"); await page.click('#formPersonne button[type="submit"]');
   await page.waitForFunction(() => document.getElementById("chipsPersonnes").textContent.includes("Paul"));

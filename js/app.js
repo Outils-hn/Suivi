@@ -3,8 +3,9 @@
 import {
   ETAPES, etape, statut, etapeSuivante, numeroDepuisUrl, colisParDefaut, bornerColis, texteIncomplet,
   texteColis, dateCourte, secondesPourAnnuler, minSec, tailleReduite, filtrerTaches, cibleDepuisScan, affaireDepuisUrl,
-} from "./core.js?v=0.8";
-import { lancerScan, arreterScan } from "./scan.js?v=0.8";
+  texteZones, basculerZone,
+} from "./core.js?v=0.9";
+import { lancerScan, arreterScan } from "./scan.js?v=0.9";
 
 const SB = "https://dtxgvwaqjmmffiiohika.supabase.co";
 const CLE_PUBLIQUE = "sb_publishable_yEWGxFFSLTE1lJRXnFUmpg_dMwa6LxW";
@@ -25,7 +26,9 @@ let etapeChoisie = null;   // etape dont le formulaire est ouvert
 let photo = null;          // { data, vignette } de la photo jointe
 let dernier = null;        // { id, cree, texte } du dernier passage enregistre (pour l'annuler)
 let minuteur = null;
-let taches = [], groupe = "tout";
+let taches = [], groupe = "tout", zoneFiltre = "";
+let zonesDispo = [];       // zones de stockage proposees (liste de la base)
+let zonesChoisies = [];    // zones touchees dans le formulaire
 
 // ---------- Theme clair / sombre (reglage commun aux applis) ----------
 const ICONES = {
@@ -240,6 +243,7 @@ async function ouvrirTache() {
   try {
     const res = await rpc("suivi_tache", { p_pin: pin, p_affaire: affaire, p_numero: numero });
     tache = res.tache;
+    zonesDispo = res.zones_dispo ?? [];
     montrer("vueTache");
     afficherTache();
   } catch (e) {
@@ -256,10 +260,21 @@ function afficherTache() {
   const badge = $("tBadge");
   badge.textContent = st.nom; badge.className = `badge ${st.ton}`;
   const ev = tache.evenements[0];
-  $("tDernier").textContent = ev ? `${etape(ev.etape)?.nom ?? ""} · ${dateCourte(ev.cree)} · ${ev.prenom}` : "Pas encore de passage";
+  // Tache stockee : le bandeau de zone dit deja qui l'a posee et quand
+  $("tDernier").textContent = tache.statut === "pret" ? "" : ev ? `${etape(ev.etape)?.nom ?? ""} · ${dateCourte(ev.cree)} · ${ev.prenom}` : "Pas encore de passage";
   const inc = texteIncomplet(tache);
   $("tIncomplet").textContent = inc;
   $("tIncomplet").classList.toggle("hidden", !inc);
+
+  // Ou est la tache : visible tant qu'elle est stockee (pas encore partie)
+  const stockee = tache.statut === "pret";
+  $("tZone").classList.toggle("hidden", !stockee);
+  if (stockee) {
+    const pose = tache.evenements.find((x) => x.etape === "pret" || x.etape === "deplace");
+    $("tZoneNom").textContent = texteZones(tache.zones) || "Zone non indiquée";
+    $("tZoneQui").textContent = pose ? `${pose.etape === "deplace" ? "Déplacée" : "Posée"} ${dateCourte(pose.cree)} · ${pose.prenom}` : "";
+    $("tZoneBouge").textContent = tache.zones?.length ? "Elle a bougé" : "Indiquer la zone";
+  }
 
   // Les 3 etapes : la suivante est mise en avant, celles deja faites ont une coche
   const suivante = etapeSuivante(tache.statut);
@@ -277,9 +292,10 @@ function afficherTache() {
   $("histoVide").classList.toggle("hidden", tache.evenements.length > 0);
   $("histo").innerHTML = tache.evenements.map((x) => {
     const meta = [dateCourte(x.cree), esc(x.prenom), texteColis(x.nb_colis)].filter(Boolean).join(" · ");
+    const zone = texteZones(x.zones) ? `<span class="h-zone">${x.etape === "deplace" ? "→ " : "Zone : "}${esc(texteZones(x.zones))}</span>` : "";
     const img = x.a_photo && x.vignette
       ? `<button type="button" class="h-img" data-photo="${x.id}" aria-label="Voir la photo"><img src="${esc(x.vignette)}" alt=""></button>` : "";
-    return `<li><span class="h-et">${esc(etape(x.etape)?.nom ?? x.etape)}</span>${img}<span class="h-meta">${meta}</span>${x.remarque ? `<span class="h-rem">${esc(x.remarque)}</span>` : ""}</li>`;
+    return `<li><span class="h-et">${esc(etape(x.etape)?.nom ?? x.etape)}</span>${img}<span class="h-meta">${meta}</span>${zone}${x.remarque ? `<span class="h-rem">${esc(x.remarque)}</span>` : ""}</li>`;
   }).join("");
 }
 
@@ -291,8 +307,14 @@ $("etapes").addEventListener("click", (ev) => {
 function ouvrirFormulaire(k) {
   etapeChoisie = k;
   const e = etape(k);
-  $("feTitre").textContent = e.nom;
+  $("feTitre").textContent = k === "deplace" ? "Où est-elle maintenant ?" : e.nom;
   $("feColisBloc").classList.toggle("hidden", !e.colis);
+  // Zones : aucune pre-selectionnee, on touche celle ou on pose les colis
+  zonesChoisies = [];
+  $("feZonesBloc").classList.toggle("hidden", !e.zone);
+  $("feZonesLbl").textContent = k === "deplace" ? "Nouvelle zone de stockage" : "Zone de stockage";
+  afficherZonesForm();
+  $("fePhotoBloc").classList.toggle("hidden", k === "deplace");
   $("feColisLbl").textContent = k === "recu" ? "Colis ou palettes arrivés" : "Nombre de colis ou palettes";
   $("feColis").value = colisParDefaut(k, tache) ?? "";
   $("feRemarque").value = "";
@@ -309,6 +331,20 @@ function fermerFormulaire() {
   afficherTache();
 }
 $("feAnnuler").addEventListener("click", fermerFormulaire);
+
+function afficherZonesForm() {
+  $("feZones").innerHTML = zonesDispo.length
+    ? zonesDispo.map((z) => `<button type="button" data-z="${esc(z)}" aria-pressed="${zonesChoisies.includes(z)}">${esc(z)}</button>`).join("")
+    : '<p class="hint" style="margin:0">Aucune zone de stockage définie.</p>';
+}
+$("feZones").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-z]");
+  if (!b) return;
+  zonesChoisies = basculerZone(zonesChoisies, b.dataset.z);
+  b.setAttribute("aria-pressed", String(zonesChoisies.includes(b.dataset.z)));
+  $("feErreur").textContent = "";
+});
+$("tZoneBouge").addEventListener("click", () => ouvrirFormulaire(tache.zones?.length ? "deplace" : "pret"));
 $("feMoins").addEventListener("click", () => { $("feColis").value = bornerColis(Number($("feColis").value || 0) - 1); });
 $("fePlus").addEventListener("click", () => { $("feColis").value = bornerColis(Number($("feColis").value || 0) + 1); });
 
@@ -357,16 +393,20 @@ $("formEtape").addEventListener("submit", async (ev) => {
   const e = etape(etapeChoisie);
   if (!e) return;
   const nb = e.colis ? bornerColis($("feColis").value) : null;
+  if (e.zone && !zonesChoisies.length) { $("feErreur").textContent = "Touche la zone de stockage."; return; }
   $("feValider").disabled = true;
   $("feErreur").textContent = "";
   try {
     const res = await rpc("suivi_enregistrer", {
       p_pin: pin, p_affaire: affaire, p_numero: tache.numero, p_etape: e.k, p_prenom: prenom, p_nb: nb,
       p_remarque: $("feRemarque").value.trim() || null, p_photo: photo?.data ?? null, p_vignette: photo?.vignette ?? null,
+      p_zones: e.zone ? zonesChoisies : null,
     });
     tache = res.tache;
     const ev0 = tache.evenements.find((x) => x.id === res.id);
-    dernier = { id: res.id, cree: ev0?.cree ?? new Date().toISOString(), etape: e.nom, colis: texteColis(nb) };
+    const zTxt = e.zone ? texteZones(zonesChoisies) : "";
+    const detail = e.k === "deplace" ? `Déplacée en ${zTxt}` : zTxt ? `${e.nom} · ${zTxt}` : e.nom;
+    dernier = { id: res.id, cree: ev0?.cree ?? new Date().toISOString(), etape: detail, colis: texteColis(nb) };
     etapeChoisie = null;
     $("formEtape").classList.add("hidden");
     afficherTache();
@@ -438,6 +478,7 @@ async function ouvrirListe() {
   try {
     const [liste, verif] = await Promise.all([rpc("suivi_liste", { p_pin: pin }), rpc("suivi_verifier", { p_pin: pin })]);
     taches = liste.taches;
+    afficherFiltreZones(liste.zones_dispo ?? []);
     montrer("vueListe");
     afficherListe();
     afficherPersonnes(verif.personnes);
@@ -450,7 +491,7 @@ async function ouvrirListe() {
 }
 
 function afficherListe(erreur = "") {
-  const vis = filtrerTaches(taches, $("recherche").value, groupe);
+  const vis = filtrerTaches(taches, $("recherche").value, groupe, zoneFiltre);
   $("listeCompte").textContent = taches.length ? `${vis.length} / ${taches.length}` : "";
   $("lignesTaches").innerHTML = vis.map((t) => {
     const st = statut(t.statut);
@@ -462,6 +503,7 @@ function afficherListe(erreur = "") {
       <td><a href="${esc(lien)}">${esc(t.numero)}</a></td>
       <td class="c-chantier${t.affaire ? "" : " vide"}">${t.affaire ? esc(t.affaire) : '<span class="muted">—</span>'}</td>
       <td class="c-etat"><span class="badge ${st.ton}">${esc(st.nom)}</span></td>
+      <td class="c-zone${t.statut === "pret" && t.zones?.length ? "" : " vide"}">${t.statut === "pret" ? esc(texteZones(t.zones) || "—") : '<span class="muted">—</span>'}</td>
       <td class="c-colis num">${esc(colis)}</td>
       <td class="c-qui qui">${qui}</td></tr>`;
   }).join("");
@@ -487,6 +529,24 @@ $("groupes").addEventListener("click", (ev) => {
   }
   afficherListe();
 });
+// Filtre par zone de stockage : « Toutes » + une case par zone
+function afficherFiltreZones(liste) {
+  if (zoneFiltre && !liste.includes(zoneFiltre)) zoneFiltre = "";
+  $("filtreZonesBloc").classList.toggle("hidden", !liste.length);
+  $("filtreZones").innerHTML = ["", ...liste].map((z) =>
+    `<button type="button" data-zf="${esc(z)}" class="${z === zoneFiltre ? "on" : ""}" role="radio" aria-checked="${z === zoneFiltre}">${esc(z || "Toutes")}</button>`).join("");
+}
+$("filtreZones").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-zf]");
+  if (!b) return;
+  zoneFiltre = b.dataset.zf;
+  for (const x of $("filtreZones").querySelectorAll("button")) {
+    x.classList.toggle("on", x === b);
+    x.setAttribute("aria-checked", String(x === b));
+  }
+  afficherListe();
+});
+
 $("formOuvrir").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const v = $("ouvrirNum").value.trim();
