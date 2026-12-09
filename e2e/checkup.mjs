@@ -89,7 +89,7 @@ function fausseCamera(d) {
     const cv = document.createElement("canvas"); cv.width = L; cv.height = H;
     const ctx = cv.getContext("2d"); const img = new Image(); img.src = d.src;
     window.__qr = (s) => { img.src = s; };
-    const dessiner = () => { ctx.fillStyle = "#d9d6cf"; ctx.fillRect(0, 0, L, H); if (img.complete && img.naturalWidth) ctx.drawImage(img, (L - T) / 2, (H - T) / 2, T, T); requestAnimationFrame(dessiner); };
+    const dessiner = () => { ctx.filter = "none"; ctx.fillStyle = "#d9d6cf"; ctx.fillRect(0, 0, L, H); ctx.filter = d.flou ? `blur(${d.flou}px)` : "none"; if (img.complete && img.naturalWidth) ctx.drawImage(img, (L - T) / 2, (H - T) / 2, T, T); requestAnimationFrame(dessiner); };
     dessiner();
     window.__flux = cv.captureStream(15);
     return window.__flux;
@@ -313,6 +313,16 @@ await step("Scanner integre : QR etranger refuse, puis bonne tache ouverte dans 
   await page.goBack();
   await page.locator("#vueListe:not(.hidden)").waitFor();
   verif("Bouton Retour du telephone : retour a la liste", true);
+  await c.close();
+});
+
+await step("Scanner integre : QR dense (chantier + tache), petit et un peu flou (comme une photo d'ecran)", async () => {
+  const { c, page } = await ouvrir("", { largeur: 390, hauteur: 844, etat: etatConnecte, camera: { src: imageQR("./qr-chantier.png"), taille: 230, flou: 1.6 } });
+  await page.locator("#vueListe:not(.hidden)").waitFor();
+  await page.click("#scanGrand");
+  let lu = true;
+  try { await page.waitForFunction(() => document.getElementById("tNumero").textContent === "T12", null, { timeout: 12000 }); } catch (e) { lu = false; }
+  verif("QR dense et flou lu", lu && (await txt(page, "#tChantier")).includes("4521"));
   await c.close();
 });
 

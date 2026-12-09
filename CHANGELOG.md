@@ -1,5 +1,9 @@
 # Journal des versions de Suivi
 
+## 0.8 — 9 décembre 2026
+- Nouveauté : le scanner de l'appli lit bien mieux les QR codes petits, un peu flous ou affichés sur un écran. La version 0.5 avait empiré la lecture sur iPhone ; c'est corrigé.
+- L'appli essaie maintenant plusieurs cadrages de l'image, l'un après l'autre (image entière, puis zones centrales).
+
 ## 0.7 — 9 décembre 2026
 - Nouveauté : le QR code porte le chantier et la tâche. Le chantier s'affiche au-dessus du numéro, et un même numéro de tâche sur deux chantiers donne bien deux tâches séparées.
 - Liste « Toutes les tâches » : colonne Chantier, recherche par tâche ou par chantier.
