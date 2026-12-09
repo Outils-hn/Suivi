@@ -19,7 +19,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preload" href="fonts/Geist-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=0.6">
+<link rel="stylesheet" href="styles.css?v=0.7">
 </head>
 <body>
 <header class="topbar">
@@ -67,7 +67,7 @@
   <!-- Page d'une tache (celle qu'ouvre le QR code) -->
   <section class="vue hidden" id="vueTache" aria-labelledby="tNumero">
     <div class="card tete">
-      <span class="lbl">Tâche</span>
+      <span class="lbl" id="tChantier">Tâche</span>
       <h2 class="numero" id="tNumero"></h2>
       <div class="etat"><span class="badge" id="tBadge"></span><span class="muted" id="tDernier"></span></div>
       <p class="alerte danger hidden" id="tIncomplet" role="status"></p>
@@ -121,9 +121,10 @@
     <button type="button" class="btn grand scan-grand" id="scanGrand"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 8h3v3H8zM13 13h3v3h-3zM13 8h3M8 16h3"/></svg><span>Scanner un QR code</span></button>
     <form class="card ouvrir" id="formOuvrir" autocomplete="off" aria-labelledby="hOuvrir">
       <h2 id="hOuvrir">Ouvrir une tâche</h2>
-      <p class="hint" style="margin:0 0 10px">QR code abîmé ? Tape le numéro de la tâche.</p>
+      <p class="hint" style="margin:0 0 10px">QR code abîmé ? Tape le chantier et le numéro de la tâche.</p>
       <div class="ligne">
-        <input id="ouvrirNum" placeholder="ex. T1234" aria-label="Numéro de tâche">
+        <input id="ouvrirAff" class="court" placeholder="Chantier" aria-label="Numéro de chantier" inputmode="text">
+        <input id="ouvrirNum" placeholder="Tâche" aria-label="Numéro de tâche">
         <button class="btn" type="submit">Ouvrir</button>
       </div>
     </form>
@@ -131,7 +132,7 @@
     <section class="card" aria-labelledby="hListe">
       <div class="titre-ligne"><h2 id="hListe">Toutes les tâches</h2><span class="muted" id="listeCompte"></span></div>
       <div class="filtres">
-        <input id="recherche" type="search" placeholder="Chercher un numéro" aria-label="Chercher un numéro de tâche">
+        <input id="recherche" type="search" placeholder="Chercher une tâche ou un chantier" aria-label="Chercher un numéro de tâche">
         <div class="seg" id="groupes" role="radiogroup" aria-label="Filtrer par état">
           <button type="button" data-g="tout" class="on" role="radio" aria-checked="true">Toutes</button>
           <button type="button" data-g="route" role="radio" aria-checked="false">En cours</button>
@@ -141,7 +142,7 @@
       </div>
       <div class="tbl-wrap">
         <table class="tbl" id="tableTaches">
-          <thead><tr><th>Tâche</th><th>État</th><th>Colis</th><th>Dernier passage</th></tr></thead>
+          <thead><tr><th>Tâche</th><th class="c-chantier">Chantier</th><th>État</th><th>Colis</th><th>Dernier passage</th></tr></thead>
           <tbody id="lignesTaches"></tbody>
         </table>
       </div>
@@ -161,7 +162,7 @@
   </section>
 </main>
 
-<footer>Suivi v0.6 · Conçu par Hugo N. · 2026</footer>
+<footer>Suivi v0.7 · Conçu par Hugo N. · 2026</footer>
 
 <dialog id="dPhoto" aria-label="Photo">
   <div class="photo-grand"><img id="dPhotoImg" alt="Photo du passage"><p class="hint" id="dPhotoEtat"></p>
@@ -178,13 +179,14 @@
     <p class="scan-msg" id="scanMsg" role="status"></p>
     <p class="scan-aide">Flou ? Recule un peu : 25 à 30 cm de la feuille.</p>
     <form class="ligne hidden" id="scanSecours" autocomplete="off">
-      <input id="scanNum" placeholder="ex. T1234" aria-label="Numéro de tâche">
+      <input id="scanAff" class="court" placeholder="Chantier" aria-label="Numéro de chantier">
+      <input id="scanNum" placeholder="Tâche" aria-label="Numéro de tâche">
       <button class="btn" type="submit">Ouvrir</button>
     </form>
     <button type="button" class="btn ghost grand" id="scanFermer">Fermer</button>
   </div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=0.6"></script>
+<script type="module" src="js/app.js?v=0.7"></script>
 </body>
 </html>

@@ -18,25 +18,26 @@ try { AxeBuilder = (await import("@axe-core/playwright")).default; } catch (e) {
 const db = { pinRequis: false, pin: "482913", personnes: ["Hugo", "Marco"], taches: new Map(), evts: [], photos: new Map(), id: 0 };
 const PRETS = ["pret", "parti", "recu"];
 function recalculer(t) {
-  const ev = db.evts.filter((e) => e.tache === t.numero).sort((a, b) => b.id - a.id);
+  const ev = db.evts.filter((e) => e.tache === t.cle).sort((a, b) => b.id - a.id);
   const der = ev[0]?.etape, prevus = ev.find((e) => e.etape === "pret")?.nb_colis ?? null, recus = ev.find((e) => e.etape === "recu")?.nb_colis ?? null;
   t.statut = !der ? "nouveau" : der === "pret" ? "pret" : der === "parti" ? "parti" : recus != null && prevus != null && recus < prevus ? "incomplet" : "recu";
   t.nb_colis_prevus = prevus; t.nb_colis_recus = der === "recu" ? recus : null; t.maj = new Date().toISOString();
 }
-const tacheJson = (t) => ({ ...t, evenements: db.evts.filter((e) => e.tache === t.numero).sort((a, b) => b.id - a.id).map(({ tache, ...e }) => e) });
+const cle = (a) => `${(a.p_affaire ?? "").trim()}|${a.p_numero.trim()}`;
+const tacheJson = ({ cle: k, ...t }) => ({ ...t, evenements: db.evts.filter((e) => e.tache === k).sort((a, b) => b.id - a.id).map(({ tache, ...e }) => e) });
 const actifs = () => [...db.personnes].sort();
 function repondre(nom, a) {
   if (db.pinRequis && a.p_pin !== db.pin) return { ok: false, error: "Code PIN incorrect." };
   switch (nom) {
     case "suivi_verifier": return { ok: true, pin_requis: db.pinRequis, personnes: actifs() };
-    case "suivi_tache": { const t = db.taches.get(a.p_numero.trim()); return { ok: true, tache: t ? tacheJson(t) : { numero: a.p_numero.trim(), statut: "nouveau", evenements: [] } }; }
+    case "suivi_tache": { const t = db.taches.get(cle(a)); return { ok: true, tache: t ? tacheJson(t) : { numero: a.p_numero.trim(), affaire: (a.p_affaire ?? "").trim(), statut: "nouveau", evenements: [] } }; }
     case "suivi_enregistrer": {
       if (!PRETS.includes(a.p_etape)) return { ok: false, error: "Étape inconnue." };
       if (!db.personnes.includes(a.p_prenom)) return { ok: false, error: "Prénom inconnu : choisis-le à nouveau." };
       if (a.p_etape !== "parti" && (a.p_nb == null || a.p_nb < 0 || a.p_nb > 999)) return { ok: false, error: "Nombre de colis invalide." };
       if (a.p_photo && !a.p_photo.startsWith("data:image/jpeg;base64,")) return { ok: false, error: "Photo refusée (trop lourde ou format inconnu)." };
-      const num = a.p_numero.trim();
-      if (!db.taches.has(num)) db.taches.set(num, { numero: num, statut: "nouveau", nb_colis_prevus: null, nb_colis_recus: null, maj: null });
+      const num = cle(a);
+      if (!db.taches.has(num)) db.taches.set(num, { cle: num, numero: a.p_numero.trim(), affaire: (a.p_affaire ?? "").trim(), statut: "nouveau", nb_colis_prevus: null, nb_colis_recus: null, maj: null });
       const id = ++db.id;
       db.evts.push({ id, tache: num, etape: a.p_etape, prenom: a.p_prenom, nb_colis: a.p_etape === "parti" ? null : a.p_nb, remarque: a.p_remarque, a_photo: !!a.p_photo, vignette: a.p_photo ? a.p_vignette : null, cree: new Date().toISOString() });
       if (a.p_photo) db.photos.set(id, a.p_photo);
@@ -51,8 +52,9 @@ function repondre(nom, a) {
     }
     case "suivi_photo": return db.photos.has(a.p_id) ? { ok: true, data: db.photos.get(a.p_id) } : { ok: false, error: "Photo introuvable." };
     case "suivi_liste": return { ok: true, taches: [...db.taches.values()].sort((x, y) => (y.maj ?? "").localeCompare(x.maj ?? "")).map((t) => {
-      const d = db.evts.filter((e) => e.tache === t.numero).sort((x, y) => y.id - x.id)[0];
-      return { ...t, derniere_etape: d?.etape ?? null, dernier_prenom: d?.prenom ?? null, dernier_passage: d?.cree ?? null };
+      const d = db.evts.filter((e) => e.tache === t.cle).sort((x, y) => y.id - x.id)[0];
+      const { cle: _k, ...u } = t;
+      return { ...u, derniere_etape: d?.etape ?? null, dernier_prenom: d?.prenom ?? null, dernier_passage: d?.cree ?? null };
     }) };
     case "suivi_personne": {
       const p = a.p_prenom.trim();
@@ -226,22 +228,42 @@ await step("Parcours complet : 3 prets, parti, 2 recus = incomplet", async () =>
   // Une deuxieme tache, recue au complet
   for (const [et, nb] of [["pret", 2], ["parti", null], ["recu", 2]]) repondre("suivi_enregistrer", { p_pin: db.pin, p_numero: "T1250", p_etape: et, p_prenom: "Marco", p_nb: nb });
   repondre("suivi_enregistrer", { p_pin: db.pin, p_numero: "T1301", p_etape: "pret", p_prenom: "Marco", p_nb: 5 });
+  // Meme numero de tache sur deux chantiers : deux taches distinctes
+  repondre("suivi_enregistrer", { p_pin: db.pin, p_affaire: "4521", p_numero: "T12", p_etape: "pret", p_prenom: "Marco", p_nb: 3 });
+  repondre("suivi_enregistrer", { p_pin: db.pin, p_affaire: "3990", p_numero: "T12", p_etape: "pret", p_prenom: "Hugo", p_nb: 7 });
+});
+
+await step("Chantier + tache dans le QR", async () => {
+  const { c, page } = await ouvrir("?a=4521&t=T12", { largeur: 390, hauteur: 844, etat: etatConnecte });
+  await page.locator("#vueTache:not(.hidden)").waitFor();
+  await page.waitForFunction(() => document.getElementById("tNumero").textContent === "T12");
+  verif("Chantier affiche au-dessus de la tache", (await txt(page, "#tChantier")) === "Chantier 4521 · Tâche");
+  verif("Bonne tache du chantier 4521 (3 colis)", (await txt(page, "#tDernier")).includes("Marco") && (await page.title()).startsWith("4521 · T12"));
+  await page.screenshot({ path: `${OUT}/15-chantier-tache.png` });
+  await page.goto(BASE + "?a=3990&t=T12"); await page.waitForFunction(() => document.getElementById("tNumero").textContent === "T12");
+  await page.waitForTimeout(200);
+  verif("Meme numero, autre chantier : autre tache", (await txt(page, "#tDernier")).includes("Hugo") && (await txt(page, "#tChantier")).includes("3990"));
+  await page.goto(BASE + "?t=T1301"); await page.waitForFunction(() => document.getElementById("tNumero").textContent === "T1301");
+  verif("Ancien QR sans chantier : toujours ouvert", (await txt(page, "#tChantier")) === "Tâche");
+  await c.close();
 });
 
 await step("Toutes les taches (ordinateur)", async () => {
   const { c, page } = await ouvrir("", { etat: etatConnecte });
   await page.locator("#vueListe:not(.hidden)").waitFor();
-  verif("3 taches listees", (await page.locator("#lignesTaches tr").count()) === 3);
+  verif("5 taches listees (meme numero sur 2 chantiers = 2 taches)", (await page.locator("#lignesTaches tr").count()) === 5);
   verif("Tache incomplete signalee", (await page.locator("#lignesTaches tr.alerte-ligne").count()) === 1);
   verif("Colis recus / prevus", (await txt(page, "#lignesTaches")).includes("2/3 reçus"));
   await page.screenshot({ path: `${OUT}/08-liste-ordinateur.png`, fullPage: true });
   await page.click('#groupes button[data-g="incomplet"]');
   verif("Filtre Incompletes", (await page.locator("#lignesTaches tr").count()) === 1);
   await page.click('#groupes button[data-g="route"]');
-  verif("Filtre En cours", (await page.locator("#lignesTaches tr").count()) === 1);
+  verif("Filtre En cours", (await page.locator("#lignesTaches tr").count()) === 3);
   await page.click('#groupes button[data-g="tout"]');
   await page.fill("#recherche", "125");
   verif("Recherche par numero", (await page.locator("#lignesTaches tr").count()) === 1);
+  await page.fill("#recherche", "4521");
+  verif("Recherche par chantier", (await page.locator("#lignesTaches tr").count()) === 1);
   await page.fill("#recherche", "zzz");
   verif("Message si aucune tache", await visible(page, "#listeVide"));
   await page.fill("#recherche", "");

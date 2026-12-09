@@ -75,6 +75,8 @@ input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visibl
 .ident form { display: grid; gap: 12px; }
 #pin { font-size: 24px; letter-spacing: .3em; text-align: center; }
 #formPrenom { margin-bottom: 18px; }
+.ligne input.court { flex: 0 0 34%; min-width: 0; }
+.lbl.fort { color: var(--ink); font-weight: 600; font-size: 14px; }
 .prenoms { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
 .prenoms button { min-height: 56px; border: 1.5px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: 500 17px var(--sans); cursor: pointer; }
 .prenoms button:hover { border-color: var(--accent); background: var(--accent-soft); }
@@ -219,6 +221,9 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
   .tbl td { padding: 0; border: 0; }
   .tbl td.c-etat { grid-column: 2; grid-row: 1; }
   .tbl td.c-colis, .tbl td.c-qui { grid-column: 1 / -1; font-size: 14px; }
+  .tbl td.c-chantier { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
+  .tbl td.c-chantier::before { content: "Chantier "; }
+  .tbl td.c-chantier.vide { display: none; }
   .tbl tr.alerte-ligne td:first-child { box-shadow: none; }
   .tbl tr.alerte-ligne { box-shadow: inset 3px 0 0 var(--danger); padding-left: 10px; }
 }

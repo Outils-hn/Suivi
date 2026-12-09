@@ -1,5 +1,10 @@
 # Journal des versions de Suivi
 
+## 0.7 — 9 décembre 2026
+- Nouveauté : le QR code porte le chantier et la tâche. Le chantier s'affiche au-dessus du numéro, et un même numéro de tâche sur deux chantiers donne bien deux tâches séparées.
+- Liste « Toutes les tâches » : colonne Chantier, recherche par tâche ou par chantier.
+- Ouvrir une tâche à la main : champ Chantier en plus. Les QR déjà imprimés (sans chantier) marchent toujours.
+
 ## 0.6 — 9 décembre 2026
 - Nouveauté : plus de code PIN pour la démo. On écrit simplement son prénom la première fois (ou on le touche s'il est déjà connu), et le téléphone s'en souvient.
 - Un nouveau prénom rejoint tout seul la liste des personnes.
