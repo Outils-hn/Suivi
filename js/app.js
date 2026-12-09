@@ -2,9 +2,9 @@
 // Tout passe par les fonctions suivi_* de Supabase (voir supabase/suivi.sql), qui verifient le PIN.
 import {
   ETAPES, etape, statut, etapeSuivante, numeroDepuisUrl, colisParDefaut, bornerColis, texteIncomplet,
-  texteColis, dateCourte, secondesPourAnnuler, minSec, tailleReduite, filtrerTaches, numeroDepuisScan,
-} from "./core.js?v=0.6";
-import { lancerScan, arreterScan } from "./scan.js?v=0.6";
+  texteColis, dateCourte, secondesPourAnnuler, minSec, tailleReduite, filtrerTaches, cibleDepuisScan, affaireDepuisUrl,
+} from "./core.js?v=0.7";
+import { lancerScan, arreterScan } from "./scan.js?v=0.7";
 
 const SB = "https://dtxgvwaqjmmffiiohika.supabase.co";
 const CLE_PUBLIQUE = "sb_publishable_yEWGxFFSLTE1lJRXnFUmpg_dMwa6LxW";
@@ -17,6 +17,9 @@ const ecrire = (k, v) => { try { if (v) localStorage.setItem(k, v); else localSt
 
 let pin = lire(K_PIN), prenom = lire(K_PRENOM);
 let numero = numeroDepuisUrl(location.search);
+// Chantier (Num_Affaire) : une tache = chantier + numero (un meme numero peut revenir sur un autre chantier)
+let affaire = affaireDepuisUrl(location.search);
+const adresse = (n, a) => `?${a ? `a=${encodeURIComponent(a)}&` : ""}t=${encodeURIComponent(n)}`;
 let tache = null;          // tache affichee (page scan)
 let etapeChoisie = null;   // etape dont le formulaire est ouvert
 let photo = null;          // { data, vignette } de la photo jointe
@@ -93,9 +96,9 @@ function montrer(id) {
 
 // ---------- Navigation dans l'appli (sans recharger la page) ----------
 /** Ouvre une tache dans l'appli (apres un scan ou une saisie) ; le bouton Retour du telephone revient. */
-function allerTache(n) {
-  history.pushState(null, "", `?t=${encodeURIComponent(n)}`);
-  numero = n;
+function allerTache(n, a = "") {
+  history.pushState(null, "", adresse(n, a));
+  numero = n; affaire = a;
   remettreAZero();
   ouvrirTache();
 }
@@ -109,6 +112,7 @@ function remettreAZero() {
 }
 addEventListener("popstate", () => {
   numero = numeroDepuisUrl(location.search);
+  affaire = affaireDepuisUrl(location.search);
   remettreAZero();
   document.title = "Suivi";
   demarrer();
@@ -118,10 +122,10 @@ addEventListener("popstate", () => {
 const origineApp = location.origin + location.pathname;
 function ouvrirScanner() {
   $("dScan").showModal();
-  $("scanNum").value = "";
+  $("scanNum").value = ""; $("scanAff").value = "";
   lancerScan({
-    interpreter: (texte) => numeroDepuisScan(texte, origineApp),
-    surTache: (n) => { $("dScan").close(); allerTache(n); },
+    interpreter: (texte) => cibleDepuisScan(texte, origineApp),
+    surTache: (c) => { $("dScan").close(); allerTache(c.numero, c.affaire); },
     el: { video: $("scanVideo"), canvas: $("scanCanvas"), message: $("scanMsg"), secours: $("scanSecours") },
   });
 }
@@ -135,7 +139,7 @@ $("scanSecours").addEventListener("submit", (ev) => {
   const v = $("scanNum").value.trim();
   if (!v) return;
   $("dScan").close();
-  allerTache(v);
+  allerTache(v, $("scanAff").value.trim());
 });
 
 function demarrer() {
@@ -230,9 +234,11 @@ $("personneBtn").addEventListener("click", () => {
 // ---------- Page d'une tache ----------
 async function ouvrirTache() {
   montrer("vueChargement");
-  document.title = `${numero} · Suivi`;
+  document.title = `${affaire ? `${affaire} · ` : ""}${numero} · Suivi`;
+  $("tChantier").textContent = affaire ? `Chantier ${affaire} · Tâche` : "Tâche";
+  $("tChantier").classList.toggle("fort", !!affaire);
   try {
-    const res = await rpc("suivi_tache", { p_pin: pin, p_numero: numero });
+    const res = await rpc("suivi_tache", { p_pin: pin, p_affaire: affaire, p_numero: numero });
     tache = res.tache;
     montrer("vueTache");
     afficherTache();
@@ -355,7 +361,7 @@ $("formEtape").addEventListener("submit", async (ev) => {
   $("feErreur").textContent = "";
   try {
     const res = await rpc("suivi_enregistrer", {
-      p_pin: pin, p_numero: tache.numero, p_etape: e.k, p_prenom: prenom, p_nb: nb,
+      p_pin: pin, p_affaire: affaire, p_numero: tache.numero, p_etape: e.k, p_prenom: prenom, p_nb: nb,
       p_remarque: $("feRemarque").value.trim() || null, p_photo: photo?.data ?? null, p_vignette: photo?.vignette ?? null,
     });
     tache = res.tache;
@@ -451,9 +457,10 @@ function afficherListe(erreur = "") {
     const colis = t.statut === "incomplet" || t.statut === "recu"
       ? `${t.nb_colis_recus ?? "?"}/${t.nb_colis_prevus ?? "?"} reçus` : texteColis(t.nb_colis_prevus);
     const qui = t.dernier_passage ? `${dateCourte(t.dernier_passage)} · ${esc(t.dernier_prenom)}` : "";
-    const lien = `?t=${encodeURIComponent(t.numero)}`;
+    const lien = adresse(t.numero, t.affaire);
     return `<tr data-lien="${esc(lien)}" class="${t.statut === "incomplet" ? "alerte-ligne" : ""}">
       <td><a href="${esc(lien)}">${esc(t.numero)}</a></td>
+      <td class="c-chantier${t.affaire ? "" : " vide"}">${t.affaire ? esc(t.affaire) : '<span class="muted">—</span>'}</td>
       <td class="c-etat"><span class="badge ${st.ton}">${esc(st.nom)}</span></td>
       <td class="c-colis num">${esc(colis)}</td>
       <td class="c-qui qui">${qui}</td></tr>`;
@@ -483,7 +490,7 @@ $("groupes").addEventListener("click", (ev) => {
 $("formOuvrir").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const v = $("ouvrirNum").value.trim();
-  if (v) allerTache(v);
+  if (v) allerTache(v, $("ouvrirAff").value.trim());
 });
 
 function afficherPersonnes(liste) {

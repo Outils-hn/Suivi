@@ -13,12 +13,18 @@
 -- ---------- Tables ----------
 create table if not exists public.suivi_taches (
   id bigint generated always as identity primary key,
-  numero text not null unique,
+  numero text not null,
   nb_colis_prevus int,
   nb_colis_recus int,
   statut text not null default 'nouveau',
   maj timestamptz not null default now()
 );
+
+-- 0.7 : une tache = chantier (Num_Affaire) + numero ; un meme numero peut revenir sur un autre chantier.
+-- Les taches d'avant (QR sans chantier) gardent un chantier vide.
+alter table public.suivi_taches add column if not exists affaire text not null default '';
+alter table public.suivi_taches drop constraint if exists suivi_taches_numero_key;
+create unique index if not exists suivi_taches_affaire_numero on public.suivi_taches (affaire, numero);
 
 create table if not exists public.suivi_evenements (
   id bigint generated always as identity primary key,
@@ -121,7 +127,7 @@ end $$;
 create or replace function public._suivi_tache_json(p_tache bigint) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'numero', t.numero, 'statut', t.statut, 'nb_colis_prevus', t.nb_colis_prevus,
+    'numero', t.numero, 'affaire', t.affaire, 'statut', t.statut, 'nb_colis_prevus', t.nb_colis_prevus,
     'nb_colis_recus', t.nb_colis_recus, 'maj', t.maj,
     'evenements', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -147,32 +153,37 @@ begin
 end $$;
 
 -- Une tache et ses passages (tache vide si elle n'a jamais ete scannee)
-create or replace function public.suivi_tache(p_pin text, p_numero text) returns jsonb
+drop function if exists public.suivi_tache(text, text);
+create or replace function public.suivi_tache(p_pin text, p_numero text, p_affaire text default '') returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare e text; v_id bigint; v_num text := trim(coalesce(p_numero, ''));
+declare e text; v_id bigint; v_num text := trim(coalesce(p_numero, '')); v_aff text := trim(coalesce(p_affaire, ''));
 begin
   e := public._suivi_controle(p_pin);
   if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
   if v_num = '' or length(v_num) > 60 then return jsonb_build_object('ok', false, 'error', 'Numéro de tâche invalide.'); end if;
-  select id into v_id from public.suivi_taches where numero = v_num;
+  if length(v_aff) > 40 then return jsonb_build_object('ok', false, 'error', 'Numéro de chantier invalide.'); end if;
+  select id into v_id from public.suivi_taches where affaire = v_aff and numero = v_num;
   if v_id is null then
-    return jsonb_build_object('ok', true, 'tache', jsonb_build_object('numero', v_num, 'statut', 'nouveau', 'evenements', '[]'::jsonb));
+    return jsonb_build_object('ok', true, 'tache', jsonb_build_object('numero', v_num, 'affaire', v_aff, 'statut', 'nouveau', 'evenements', '[]'::jsonb));
   end if;
   return jsonb_build_object('ok', true, 'tache', public._suivi_tache_json(v_id));
 end $$;
 
 -- Enregistre un passage (cree la tache au premier scan)
+drop function if exists public.suivi_enregistrer(text, text, text, text, int, text, text, text);
 create or replace function public.suivi_enregistrer(
   p_pin text, p_numero text, p_etape text, p_prenom text,
-  p_nb int default null, p_remarque text default null, p_photo text default null, p_vignette text default null
+  p_nb int default null, p_remarque text default null, p_photo text default null, p_vignette text default null,
+  p_affaire text default ''
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare e text; v_tache bigint; v_ev bigint; v_num text := trim(coalesce(p_numero, ''));
+declare e text; v_tache bigint; v_ev bigint; v_num text := trim(coalesce(p_numero, '')); v_aff text := trim(coalesce(p_affaire, ''));
         v_rem text := nullif(trim(coalesce(p_remarque, '')), '');
 begin
   e := public._suivi_controle(p_pin);
   if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
   if v_num = '' or length(v_num) > 60 then return jsonb_build_object('ok', false, 'error', 'Numéro de tâche invalide.'); end if;
+  if length(v_aff) > 40 then return jsonb_build_object('ok', false, 'error', 'Numéro de chantier invalide.'); end if;
   if p_etape not in ('pret', 'parti', 'recu') then return jsonb_build_object('ok', false, 'error', 'Étape inconnue.'); end if;
   if not exists (select 1 from public.suivi_personnes where prenom = p_prenom and actif) then
     return jsonb_build_object('ok', false, 'error', 'Prénom inconnu : choisis-le à nouveau.');
@@ -188,8 +199,8 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Vignette refusée.');
   end if;
 
-  insert into public.suivi_taches (numero) values (v_num) on conflict (numero) do nothing;
-  select id into v_tache from public.suivi_taches where numero = v_num;
+  insert into public.suivi_taches (affaire, numero) values (v_aff, v_num) on conflict (affaire, numero) do nothing;
+  select id into v_tache from public.suivi_taches where affaire = v_aff and numero = v_num;
   insert into public.suivi_evenements (tache_id, etape, prenom, nb_colis, remarque, a_photo, vignette)
   values (v_tache, p_etape, p_prenom, case when p_etape = 'parti' then null else p_nb end, v_rem,
           p_photo is not null, case when p_photo is not null then p_vignette end)
@@ -235,7 +246,7 @@ begin
   if e is not null then return jsonb_build_object('ok', false, 'error', e); end if;
   return jsonb_build_object('ok', true, 'taches', coalesce((
     select jsonb_agg(jsonb_build_object(
-      'numero', t.numero, 'statut', t.statut, 'nb_colis_prevus', t.nb_colis_prevus,
+      'numero', t.numero, 'affaire', t.affaire, 'statut', t.statut, 'nb_colis_prevus', t.nb_colis_prevus,
       'nb_colis_recus', t.nb_colis_recus, 'maj', t.maj,
       'derniere_etape', d.etape, 'dernier_prenom', d.prenom, 'dernier_passage', d.cree
     ) order by t.maj desc)
@@ -269,11 +280,11 @@ end $$;
 -- ---------- Droits ----------
 revoke all on function public._suivi_empreinte(text), public._suivi_controle(text),
   public._suivi_recalculer(bigint), public._suivi_tache_json(bigint) from public, anon, authenticated;
-revoke all on function public.suivi_verifier(text), public.suivi_tache(text, text),
-  public.suivi_enregistrer(text, text, text, text, int, text, text, text), public.suivi_annuler(text, bigint),
+revoke all on function public.suivi_verifier(text), public.suivi_tache(text, text, text),
+  public.suivi_enregistrer(text, text, text, text, int, text, text, text, text), public.suivi_annuler(text, bigint),
   public.suivi_photo(text, bigint), public.suivi_liste(text), public.suivi_personne(text, text, text) from public;
-grant execute on function public.suivi_verifier(text), public.suivi_tache(text, text),
-  public.suivi_enregistrer(text, text, text, text, int, text, text, text), public.suivi_annuler(text, bigint),
+grant execute on function public.suivi_verifier(text), public.suivi_tache(text, text, text),
+  public.suivi_enregistrer(text, text, text, text, int, text, text, text, text), public.suivi_annuler(text, bigint),
   public.suivi_photo(text, bigint), public.suivi_liste(text), public.suivi_personne(text, text, text) to anon, authenticated;
 
 -- ---------- PIN de depart ----------

@@ -1,6 +1,6 @@
 // Suivi - fonctions pures (sans page), testees par tests/core.test.js
 
-export const VERSION = "0.6";
+export const VERSION = "0.7";
 
 // Les 3 etapes du parcours d'une tache
 export const ETAPES = [
@@ -29,6 +29,28 @@ export function etapeSuivante(st) {
 export function numeroDepuisUrl(search) {
   const t = new URLSearchParams(search).get("t") ?? "";
   return t.trim().slice(0, 60);
+}
+
+/** Numero de chantier (affaire) lu dans l'adresse (?a=4521&t=T12) ; "" si absent (anciens QR). */
+export function affaireDepuisUrl(search) {
+  const a = new URLSearchParams(search).get("a") ?? "";
+  return a.trim().slice(0, 40);
+}
+
+/**
+ * Chantier + tache lus dans un QR code scanne depuis l'appli : { affaire, numero }, ou null
+ * pour un QR qui n'a rien a voir. Meme regles que numeroDepuisScan.
+ */
+export function cibleDepuisScan(texte, origineApp = "") {
+  const s = String(texte ?? "").trim();
+  if (/^[a-z][a-z0-9+.-]*:/i.test(s)) {
+    let u;
+    try { u = new URL(s); } catch (e) { return null; }
+    const numero = numeroDepuisScan(s, origineApp);
+    return numero ? { affaire: affaireDepuisUrl(u.search), numero } : null;
+  }
+  const numero = numeroDepuisScan(s, origineApp);
+  return numero ? { affaire: "", numero } : null;
 }
 
 /**
@@ -104,11 +126,11 @@ export function tailleReduite(l, h, max) {
   return { l: Math.round(l * r), h: Math.round(h * r) };
 }
 
-/** Filtre de la liste des taches : texte cherche (numero) + groupe de statut. */
+/** Filtre de la liste des taches : texte cherche (tache ou chantier) + groupe de statut. */
 export function filtrerTaches(taches, texte, groupe) {
   const q = (texte ?? "").trim().toLowerCase();
   return taches.filter((t) => {
-    if (q && !t.numero.toLowerCase().includes(q)) return false;
+    if (q && !t.numero.toLowerCase().includes(q) && !(t.affaire ?? "").toLowerCase().includes(q)) return false;
     if (groupe === "route") return t.statut === "pret" || t.statut === "parti";
     if (groupe === "incomplet") return t.statut === "incomplet";
     if (groupe === "recu") return t.statut === "recu";
@@ -117,4 +139,5 @@ export function filtrerTaches(taches, texte, groupe) {
 }
 
 /** Adresse de la page d'une tache (celle que porte le QR code). */
-export const lienTache = (base, numero) => `${base}?t=${encodeURIComponent(numero)}`;
+export const lienTache = (base, numero, affaire = "") =>
+  `${base}?${affaire ? `a=${encodeURIComponent(affaire)}&` : ""}t=${encodeURIComponent(numero)}`;

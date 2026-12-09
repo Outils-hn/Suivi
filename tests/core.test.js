@@ -100,3 +100,18 @@ test("numero lu dans un QR scanne depuis l'appli", async () => {
   assert.equal(numeroDepuisScan("https://outils-hn.github.io/Suivi/"), "");
   assert.equal(numeroDepuisScan(""), "");
 });
+
+test("chantier + tache dans l'adresse et dans le QR", async () => {
+  const { affaireDepuisUrl, cibleDepuisScan, lienTache: lien, filtrerTaches: filtrer } = await import("../js/core.js");
+  assert.equal(affaireDepuisUrl("?a=4521&t=T12"), "4521");
+  assert.equal(affaireDepuisUrl("?t=T12"), "");
+  assert.equal(lien("https://x/Suivi/", "T12", "4521"), "https://x/Suivi/?a=4521&t=T12");
+  assert.equal(lien("https://x/Suivi/", "T12"), "https://x/Suivi/?t=T12");
+  assert.deepEqual(cibleDepuisScan("https://outils-hn.github.io/Suivi/?a=4521&t=T12"), { affaire: "4521", numero: "T12" });
+  assert.deepEqual(cibleDepuisScan("https://outils-hn.github.io/Suivi/?t=T12"), { affaire: "", numero: "T12" });
+  assert.deepEqual(cibleDepuisScan("T12"), { affaire: "", numero: "T12" });
+  assert.equal(cibleDepuisScan("https://exemple.ch/?a=1&t=2"), null);
+  const ts = [{ numero: "T12", affaire: "4521", statut: "pret" }, { numero: "T12", affaire: "3990", statut: "recu" }];
+  assert.equal(filtrer(ts, "4521", "toutes").length, 1);
+  assert.equal(filtrer(ts, "t12", "toutes").length, 2);
+});
