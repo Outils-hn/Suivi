@@ -4,8 +4,8 @@ import {
   ETAPES, etape, statut, etapeSuivante, numeroDepuisUrl, colisParDefaut, bornerColis, texteIncomplet,
   texteColis, dateCourte, secondesPourAnnuler, minSec, tailleReduite, filtrerTaches, cibleDepuisScan, affaireDepuisUrl,
   texteZones, basculerZone,
-} from "./core.js?v=0.9";
-import { lancerScan, arreterScan } from "./scan.js?v=0.9";
+} from "./core.js?v=0.9.1";
+import { lancerScan, arreterScan } from "./scan.js?v=0.9.1";
 
 const SB = "https://dtxgvwaqjmmffiiohika.supabase.co";
 const CLE_PUBLIQUE = "sb_publishable_yEWGxFFSLTE1lJRXnFUmpg_dMwa6LxW";
@@ -201,6 +201,7 @@ $("formPin").addEventListener("submit", async (ev) => {
 });
 
 let personnesConnues = [];
+$("prenomSaisi").addEventListener("input", () => { $("prenomErreur").textContent = ""; });
 /** Prenom tape a la main : majuscule au debut ; s'il est nouveau, il rejoint la liste. */
 $("formPrenom").addEventListener("submit", async (ev) => {
   ev.preventDefault();
