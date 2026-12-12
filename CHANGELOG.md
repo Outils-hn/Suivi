@@ -1,5 +1,9 @@
 # Journal des versions de Suivi
 
+## 0.10.0 — 12 décembre 2026
+- Nouveauté : page d'une tâche plus claire. Une barre de progression (Colisé · Parti · Reçu), un seul gros bouton en bas pour la prochaine étape, les autres actions en petits liens, et l'historique replié.
+- Boutons de zone, de colis et de validation plus petits (toujours faciles à toucher).
+
 ## 0.9.1 — 12 décembre 2026
 - Nouveauté : finitions avant démo. Sur téléphone, une étape touchée ne reste plus encadrée comme si elle était choisie, et le filtre par zone tient proprement sur une ligne.
 - Le message « Écris ton prénom » disparaît dès qu'on commence à écrire.
