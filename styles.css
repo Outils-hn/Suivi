@@ -63,8 +63,8 @@ input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visibl
 .btn { min-height: 48px; padding: 0 18px; border: 1.5px solid var(--accent); border-radius: 8px; background: var(--accent); color: #fff; font: 600 16px var(--sans); cursor: pointer; }
 :root[data-theme="dark"] .btn:not(.ghost) { color: #0e1530; }
 .btn.ghost { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
-.btn.grand { min-height: 56px; flex: 1; font-size: 17px; }
-.btn.petit { min-height: 40px; padding: 0 12px; font-size: 14px; }
+.btn.grand { min-height: 52px; flex: 1; font-size: 17px; }
+.btn.petit { min-height: 44px; padding: 0 12px; font-size: 14px; }
 .btn:disabled { opacity: .55; cursor: wait; }
 .actions { display: flex; gap: 10px; margin-top: 4px; }
 .ligne { display: flex; gap: 8px; }
@@ -83,7 +83,7 @@ input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visibl
 
 /* En-tete de la tache */
 .tete .lbl { margin: 0; }
-.card .numero { font: 700 40px/1.1 var(--sans); text-transform: none; color: var(--ink); letter-spacing: -.02em; margin: 2px 0 10px; overflow-wrap: anywhere; }
+.card .numero { font: 700 34px/1.1 var(--sans); text-transform: none; color: var(--ink); letter-spacing: -.02em; margin: 2px 0 10px; overflow-wrap: anywhere; }
 .etat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 15px; }
 .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font: 600 13px/1.4 var(--sans); background: var(--sunk); color: var(--muted); white-space: nowrap; }
 .badge.accent { background: var(--accent-soft); color: var(--accent-ink); }
@@ -92,35 +92,39 @@ input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visibl
 .alerte { margin: 12px 0 0; padding: 12px 14px; border-radius: 8px; font-weight: 600; font-size: 16px; }
 .alerte.danger { background: var(--danger-soft); color: var(--danger); }
 
-/* Les 3 etapes */
-.etapes { display: grid; gap: 10px; }
-.etape { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 12px 16px; border: 1.5px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
-@media (hover: hover) { .etape:hover { border-color: var(--accent); } }
-.etape .num { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--line-strong); display: flex; align-items: center; justify-content: center; font: 600 16px var(--sans); color: var(--muted); }
-.etape .txt { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.etape b { font-size: 18px; font-weight: 600; }
-.etape small { font-size: 14px; color: var(--muted); }
-.etape.suivante { background: var(--accent); border-color: var(--accent); color: #fff; }
-.etape.suivante small { color: rgba(255,255,255,.82); }
-.etape.suivante .num { border-color: rgba(255,255,255,.6); color: #fff; }
+/* Barre d'action en bas : une seule action evidente, les autres en liens discrets */
+main:has(#vueTache:not(.hidden)) { padding-bottom: 170px; }
+.etapes { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: grid; gap: 4px; background: var(--bg); border-top: 1px solid var(--line);
+  padding: 12px max(16px, calc((100% - 620px) / 2)) calc(10px + env(safe-area-inset-bottom)); }
+.saisie .etapes { display: none; }
+.etapes .autres { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; }
+.etape { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent-ink); font: 500 14px var(--sans); cursor: pointer; }
+.etape .num { font-weight: 600; }
+.etape.fait { color: var(--ok); }
+.etape.manque { color: var(--danger); }
+.etape.choisie { text-decoration: underline; }
+.etape.suivante { display: flex; flex-direction: column; gap: 1px; width: 100%; min-height: 56px; border: 1.5px solid var(--accent); border-radius: 12px; background: var(--accent); color: #fff; font: 600 17px var(--sans); }
+.etape.suivante small { font: 400 13px var(--sans); color: rgba(255,255,255,.85); }
 :root[data-theme="dark"] .etape.suivante { color: #0e1530; }
-:root[data-theme="dark"] .etape.suivante small { color: rgba(14,21,48,.75); }
-:root[data-theme="dark"] .etape.suivante .num { border-color: rgba(14,21,48,.5); color: #0e1530; }
-.etape .afaire { flex: none; align-self: center; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.2); font: 600 12px/1.3 var(--sans); }
-/* Tache jamais scannee : contour bleu et pastille « A faire », sans remplissage */
-.etape.suivante.vierge, :root[data-theme="dark"] .etape.suivante.vierge { background: var(--surface); border-color: var(--accent); color: var(--ink); }
+:root[data-theme="dark"] .etape.suivante small { color: rgba(14,21,48,.78); }
+.etape.suivante.vierge, :root[data-theme="dark"] .etape.suivante.vierge { background: var(--surface); color: var(--ink); }
 .etape.suivante.vierge small, :root[data-theme="dark"] .etape.suivante.vierge small { color: var(--muted); }
-.etape.suivante.vierge .num, :root[data-theme="dark"] .etape.suivante.vierge .num { border-color: var(--accent); color: var(--accent-ink); }
-.etape.vierge .afaire { background: var(--accent-soft); color: var(--accent-ink); }
-:root[data-theme="dark"] .etape.suivante:not(.vierge) .afaire { background: rgba(14,21,48,.18); }
-.etape.fait .num { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
-.etape.manque .num { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
-.etape.choisie { outline: 3px solid var(--accent-line); outline-offset: 1px; }
+@media (hover: hover) { .etape:not(.suivante):hover { text-decoration: underline; } }
+
+/* Progression : 3 segments, un par etape */
+.progres { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.progres li { display: grid; gap: 5px; font-size: 12px; color: var(--muted); }
+.progres li::before { content: ""; height: 4px; border-radius: 2px; background: var(--line-strong); }
+.progres li.fait { color: var(--ink); font-weight: 600; }
+.progres li.fait::before { background: var(--accent); }
+.progres li.manque { color: var(--danger); font-weight: 600; }
+.progres li.manque::before { background: var(--danger); }
+.progres li.suivant::before { background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 10px); }
 
 /* Formulaire d'etape */
-.stepper { display: grid; grid-template-columns: 64px 1fr 64px; gap: 8px; }
-.stepper input { text-align: center; font: 600 28px var(--sans); min-height: 64px; }
-.pas { min-height: 64px; border: 1.5px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: 500 30px/1 var(--sans); cursor: pointer; }
+.stepper { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; }
+.stepper input { text-align: center; font: 600 24px var(--sans); min-height: 52px; }
+.pas { min-height: 52px; border: 1.5px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: 500 30px/1 var(--sans); cursor: pointer; }
 .pas:active { background: var(--sunk); }
 .photo-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border: 1.5px dashed var(--accent); border-radius: 8px; color: var(--accent-ink); font-weight: 500; cursor: pointer; position: relative; }
 @media (hover: hover) { .photo-btn:hover { background: var(--accent-soft); } }
@@ -156,8 +160,8 @@ input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visibl
 .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 
 /* Zones de stockage : gros boutons a toucher (gants), plusieurs possibles */
-.zones { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
-.zones button { min-height: 60px; padding: 6px 10px; border: 1.5px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: 600 17px/1.2 var(--sans); cursor: pointer; }
+.zones { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.zones button { min-height: 48px; padding: 6px 10px; border: 1.5px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: 600 15px/1.2 var(--sans); cursor: pointer; }
 .zones button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 :root[data-theme="dark"] .zones button[aria-pressed="true"] { color: #0e1530; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .zones button[aria-pressed="true"] { color: #0e1530; } }
@@ -234,7 +238,7 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 }
 /* Petit ecran : le tableau devient une liste de cartes */
 @media (max-width: 640px) {
-  .card .numero { font-size: 34px; }
+  .card .numero { font-size: 32px; }
   .seg { grid-template-columns: repeat(2, 1fr); }
   .tbl thead { display: none; }
   .tbl, .tbl tbody, .tbl tr, .tbl td { display: block; }
@@ -251,3 +255,12 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
   .tbl tr.alerte-ligne td:first-child { box-shadow: none; }
   .tbl tr.alerte-ligne { box-shadow: inset 3px 0 0 var(--danger); padding-left: 10px; }
 }
+
+/* Historique replie */
+.histo-bloc summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 28px; font: 600 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); }
+.histo-bloc summary::-webkit-details-marker { display: none; }
+.histo-bloc summary::after { content: "▾"; font-size: 14px; }
+.histo-bloc[open] summary::after { content: "▴"; }
+.histo-bloc[open] summary { margin-bottom: 12px; }
+.histo-bloc .muted { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 13px; margin-right: auto; margin-left: 8px; }
+.histo-bloc summary::marker { content: ""; }

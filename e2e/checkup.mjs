@@ -161,10 +161,10 @@ await step("Premier scan sur telephone : prenom seul (pas de PIN)", async () => 
   verif("3 etapes", (await page.locator("#etapes .etape").count()) === 3);
   verif("Premiere etape mise en avant", await page.locator('#etapes .etape[data-k="pret"]').evaluate((b) => b.classList.contains("suivante")));
   verif("Tache vierge : etape 1 en contour (pas de bleu plein)", await page.locator('#etapes .etape[data-k="pret"]').evaluate((b) => b.classList.contains("vierge") && getComputedStyle(b).backgroundColor !== getComputedStyle(document.documentElement).getPropertyValue("--accent")));
-  verif("Mention A faire sur l'etape 1", (await txt(page, '#etapes .etape[data-k="pret"] .afaire')) === "À faire");
+  verif("Progression : 3 segments", (await page.locator("#progres li").count()) === 3);
   verif("Prenom dans le bandeau", (await txt(page, "#personneBtn")) === "Hugo");
-  const h = await page.locator('#etapes .etape').first().boundingBox();
-  verif("Boutons d'etape assez grands pour des gants", h.height >= 70, `${Math.round(h.height)} px`);
+  const h = await page.locator('#etapes .etape.suivante').boundingBox();
+  verif("Bouton principal en bas, assez grand", h.height >= 52 && h.y + h.height > 700, `${Math.round(h.height)} px`);
   verif("Pas de debordement sur telephone (scan)", await pasDebordement(page));
   verif("Rendu appli : pas d'effet elastique", await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY === "none"));
   verif("Rendu appli : page de tache sans defilement", await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1),
@@ -202,6 +202,8 @@ await step("Etape 1 : pret a la logistique avec 3 colis et photo, puis annulatio
   verif("Bouton Annuler avec compte a rebours", (await txt(page, "#annulerBtn")) === "Annuler" && /Annulable encore (4:5\d|5:00)/.test(await txt(page, "#confirmeDelai")), await txt(page, "#confirmeDelai"));
   verif("Statut Stockee", (await txt(page, "#tBadge")) === "Stockée");
   verif("Etape suivante : Parti", await page.locator('#etapes .etape[data-k="parti"]').evaluate((b) => b.classList.contains("suivante")));
+  verif("Historique replie par defaut", !(await visible(page, "#histo")));
+  await page.click("#histoBloc summary");
   verif("Historique : 1 passage avec vignette et remarque", (await page.locator("#histo li").count()) === 1 && (await page.locator("#histo .h-img img").count()) === 1 && (await txt(page, "#histo")).includes("palette 2 bâchée"));
   const env = db.photos.get(db.id) ?? "";
   verif("Photo reduite avant l'envoi", env.startsWith("data:image/jpeg;base64,") && env.length < 1500000, `${Math.round(env.length / 1024)} ko`);
