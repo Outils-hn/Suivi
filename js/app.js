@@ -4,8 +4,8 @@ import {
   ETAPES, etape, statut, etapeSuivante, numeroDepuisUrl, colisParDefaut, bornerColis, texteIncomplet,
   texteColis, dateCourte, secondesPourAnnuler, minSec, tailleReduite, filtrerTaches, cibleDepuisScan, affaireDepuisUrl,
   texteZones, basculerZone,
-} from "./core.js?v=0.9.1";
-import { lancerScan, arreterScan } from "./scan.js?v=0.9.1";
+} from "./core.js?v=0.10.0";
+import { lancerScan, arreterScan } from "./scan.js?v=0.10.0";
 
 const SB = "https://dtxgvwaqjmmffiiohika.supabase.co";
 const CLE_PUBLIQUE = "sb_publishable_yEWGxFFSLTE1lJRXnFUmpg_dMwa6LxW";
@@ -277,20 +277,24 @@ function afficherTache() {
     $("tZoneBouge").textContent = tache.zones?.length ? "Elle a bougé" : "Indiquer la zone";
   }
 
-  // Les 3 etapes : la suivante est mise en avant, celles deja faites ont une coche
+  // Progression + une seule action mise en avant (la suivante), les autres en liens discrets
   const suivante = etapeSuivante(tache.statut);
-  $("etapes").innerHTML = ETAPES.map((e, i) => {
-    const fait = tache.evenements.find((x) => x.etape === e.k);
-    const sous = fait ? `Fait ${dateCourte(fait.cree)} · ${esc(fait.prenom)}` : esc(e.aide);
-    const manque = fait && e.k === "recu" && tache.statut === "incomplet";
-    // Tache jamais scannee : l'etape 1 est seulement indiquee (contour), pas en bleu plein
+  const fait = (k) => tache.evenements.find((x) => x.etape === k);
+  const manque = (k) => k === "recu" && fait(k) && tache.statut === "incomplet";
+  $("progres").innerHTML = ETAPES.map((e) => `<li class="${manque(e.k) ? "manque" : fait(e.k) ? "fait" : e.k === suivante ? "suivant" : ""}">${esc(e.court)}</li>`).join("");
+  const bouton = (e) => {
+    const f = fait(e.k);
     const vierge = e.k === suivante && tache.statut === "nouveau";
-    const cls = ["etape", e.k === suivante ? "suivante" : "", vierge ? "vierge" : "", fait ? (manque ? "manque" : "fait") : "", e.k === etapeChoisie ? "choisie" : ""].join(" ").trim();
-    return `<button type="button" class="${cls}" data-k="${e.k}"><span class="num">${manque ? "!" : fait ? "✓" : i + 1}</span><span class="txt"><b>${esc(e.nom)}</b><small>${sous}</small></span>${e.k === suivante ? '<span class="afaire">À faire</span>' : ""}</button>`;
-  }).join("");
+    const cls = ["etape", e.k === suivante ? "suivante" : "", vierge ? "vierge" : "", f ? (manque(e.k) ? "manque" : "fait") : "", e.k === etapeChoisie ? "choisie" : ""].join(" ").trim();
+    if (e.k === suivante) return `<button type="button" class="${cls}" data-k="${e.k}"><span>${esc(e.nom)}</span><small>${esc(e.aide)}</small></button>`;
+    return `<button type="button" class="${cls}" data-k="${e.k}">${f ? `<span class="num">${manque(e.k) ? "!" : "✓"}</span>` : ""}${esc(e.court)}</button>`;
+  };
+  $("etapes").innerHTML = ETAPES.filter((e) => e.k === suivante).map(bouton).join("") + `<div class="autres">${ETAPES.filter((e) => e.k !== suivante).map(bouton).join("")}</div>`;
+  $("vueTache").classList.toggle("saisie", etapeChoisie !== null);
 
   // Historique
   $("histoVide").classList.toggle("hidden", tache.evenements.length > 0);
+  $("histoNb").textContent = tache.evenements.length ? `· ${tache.evenements.length} passage${tache.evenements.length > 1 ? "s" : ""}` : "";
   $("histo").innerHTML = tache.evenements.map((x) => {
     const meta = [dateCourte(x.cree), esc(x.prenom), texteColis(x.nb_colis)].filter(Boolean).join(" · ");
     const zone = texteZones(x.zones) ? `<span class="h-zone">${x.etape === "deplace" ? "→ " : "Zone : "}${esc(texteZones(x.zones))}</span>` : "";

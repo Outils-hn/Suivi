@@ -19,7 +19,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-192.png">
 <link rel="preload" href="fonts/Geist-wght.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=0.9.1">
+<link rel="stylesheet" href="styles.css?v=0.10.0">
 </head>
 <body>
 <header class="topbar">
@@ -70,6 +70,7 @@
       <span class="lbl" id="tChantier">Tâche</span>
       <h2 class="numero" id="tNumero"></h2>
       <div class="etat"><span class="badge" id="tBadge"></span><span class="muted" id="tDernier"></span></div>
+      <ol class="progres" id="progres" aria-label="Avancement"></ol>
       <p class="alerte danger hidden" id="tIncomplet" role="status"></p>
       <!-- Ou est la tache a la logistique (tant qu'elle n'est pas partie) -->
       <div class="zone-ici hidden" id="tZone">
@@ -119,11 +120,11 @@
       </div>
     </form>
 
-    <section class="card" aria-labelledby="hHisto">
-      <h2 id="hHisto">Historique</h2>
+    <details class="card histo-bloc" id="histoBloc">
+      <summary id="hHisto">Historique <span class="muted" id="histoNb"></span></summary>
       <p class="hint vide" id="histoVide">Pas encore de passage : le premier scan crée la tâche.</p>
       <ol class="histo" id="histo"></ol>
-    </section>
+    </details>
     <p class="retour"><a href="./" id="lienListe">← Toutes les tâches</a></p>
   </section>
 
@@ -177,7 +178,7 @@
   </section>
 </main>
 
-<footer>Suivi v0.9.1 · Conçu par Hugo N. · 2026</footer>
+<footer>Suivi v0.10.0 · Conçu par Hugo N. · 2026</footer>
 
 <dialog id="dPhoto" aria-label="Photo">
   <div class="photo-grand"><img id="dPhotoImg" alt="Photo du passage"><p class="hint" id="dPhotoEtat"></p>
@@ -202,6 +203,6 @@
   </div>
 </dialog>
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="js/app.js?v=0.9.1"></script>
+<script type="module" src="js/app.js?v=0.10.0"></script>
 </body>
 </html>
