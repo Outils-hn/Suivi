@@ -1,6 +1,6 @@
 // Suivi - fonctions pures (sans page), testees par tests/core.test.js
 
-export const VERSION = "0.9";
+export const VERSION = "0.9.1";
 
 // Les 3 etapes du parcours d'une tache. « zone » : on indique ou la tache est stockee a la logistique.
 export const ETAPES = [

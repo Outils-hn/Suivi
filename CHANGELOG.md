@@ -1,5 +1,9 @@
 # Journal des versions de Suivi
 
+## 0.9.1 — 12 décembre 2026
+- Nouveauté : finitions avant démo. Sur téléphone, une étape touchée ne reste plus encadrée comme si elle était choisie, et le filtre par zone tient proprement sur une ligne.
+- Le message « Écris ton prénom » disparaît dès qu'on commence à écrire.
+
 ## 0.9 — 9 décembre 2026
 - Nouveauté : à la logistique, on scanne la tâche colisée, on indique le nombre de colis et on touche la zone de stockage (Pyramide, Quai A, Quai B). La page de la tâche affiche ensuite en grand où elle se trouve.
 - « Elle a bougé » : changer de zone en deux touches, le déplacement reste dans l'historique.
