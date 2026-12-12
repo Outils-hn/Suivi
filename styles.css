@@ -154,6 +154,26 @@ input:focus-visible, button:focus-visible, summary:focus-visible, a:focus-visibl
 .titre-ligne h2 { margin-bottom: 12px; }
 .filtres { display: grid; gap: 10px; margin-bottom: 12px; }
 .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+/* Zones de stockage : gros boutons a toucher (gants), plusieurs possibles */
+.zones { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.zones button { min-height: 60px; padding: 6px 10px; border: 1.5px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: 600 17px/1.2 var(--sans); cursor: pointer; }
+.zones button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+:root[data-theme="dark"] .zones button[aria-pressed="true"] { color: #0e1530; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .zones button[aria-pressed="true"] { color: #0e1530; } }
+.f .hint { display: block; margin-top: 6px; }
+/* Ou est la tache : bandeau bien visible sur la page de la tache */
+.zone-ici { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); }
+.zone-ici > svg { flex: none; }
+@media (max-width: 480px) { .zone-ici { flex-wrap: wrap; } .zone-ici .btn { flex: 1 0 100%; } }
+.zone-txt { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.zone-txt .lbl { margin: 0; color: var(--accent-ink); }
+.zone-txt b { font-size: 22px; line-height: 1.2; color: var(--ink); }
+.zone-txt small { font-size: 13px; color: var(--muted); }
+.zones-filtre { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; margin-top: 10px; }
+.zones-filtre .lbl { margin: 0; }
+.zones-filtre .seg { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+.h-zone { display: block; font-size: 14px; color: var(--accent-ink); font-weight: 500; }
 .seg button { min-height: 44px; padding: 4px 6px; border: 1.5px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink); font: 500 14px/1.2 var(--sans); cursor: pointer; }
 .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 :root[data-theme="dark"] .seg button.on { color: #0e1530; }
@@ -224,6 +244,9 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
   .tbl td.c-chantier { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
   .tbl td.c-chantier::before { content: "Chantier "; }
   .tbl td.c-chantier.vide { display: none; }
+  .tbl td.c-zone { grid-column: 1 / -1; font-size: 14px; color: var(--accent-ink); font-weight: 600; }
+  .tbl td.c-zone::before { content: "Zone "; color: var(--muted); font-weight: 400; }
+  .tbl td.c-zone.vide { display: none; }
   .tbl tr.alerte-ligne td:first-child { box-shadow: none; }
   .tbl tr.alerte-ligne { box-shadow: inset 3px 0 0 var(--danger); padding-left: 10px; }
 }

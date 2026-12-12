@@ -115,3 +115,23 @@ test("chantier + tache dans l'adresse et dans le QR", async () => {
   assert.equal(filtrer(ts, "4521", "toutes").length, 1);
   assert.equal(filtrer(ts, "t12", "toutes").length, 2);
 });
+
+test("zones de stockage", async () => {
+  const { texteZones, basculerZone, filtrerTaches: filtrer, etape: et, statut: st } = await import("../js/core.js");
+  assert.equal(texteZones(["Quai A"]), "Quai A");
+  assert.equal(texteZones(["Pyramide", "Quai B"]), "Pyramide + Quai B");
+  assert.equal(texteZones(null), "");
+  assert.deepEqual(basculerZone([], "Quai A"), ["Quai A"]);
+  assert.deepEqual(basculerZone(["Quai A", "Pyramide"], "Quai A"), ["Pyramide"]);
+  assert.equal(et("deplace").nom, "Déplacée");
+  assert.equal(et("pret").zone, true);
+  assert.equal(st("pret").nom, "Stockée");
+  const ts = [
+    { numero: "T1", statut: "pret", zones: ["Quai A"] },
+    { numero: "T2", statut: "pret", zones: ["Pyramide", "Quai A"] },
+    { numero: "T3", statut: "parti", zones: null },
+  ];
+  assert.equal(filtrer(ts, "", "tout", "Quai A").length, 2);
+  assert.equal(filtrer(ts, "", "tout", "Pyramide").length, 1);
+  assert.equal(filtrer(ts, "", "tout", "").length, 3);
+});
